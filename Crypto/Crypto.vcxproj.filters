@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="头文件">
+      <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    </Filter>
+    <Filter Include="头文件\Bootstrap">
+      <UniqueIdentifier>{1E3977E7-EF74-40C8-BA15-913BC3E4C926}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Inject">
+      <UniqueIdentifier>{A17D50A2-2F01-4C07-B91F-845EED7AD0CF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="源文件\Bootstrap">
+      <UniqueIdentifier>{69FC8927-E050-4D28-A03C-96426633D8DE}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Inject">
+      <UniqueIdentifier>{C8015F39-F649-43C3-A10F-932698A10E7F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\入口">
+      <UniqueIdentifier>{24007DBD-5F3A-4300-8C76-26DE6D64D539}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="include\api_table.h">
+      <Filter>头文件\Bootstrap</Filter>
+    </ClInclude>
+    <ClInclude Include="include\xor_strings.h">
+      <Filter>头文件\Bootstrap</Filter>
+    </ClInclude>
+    <ClInclude Include="include\injector.h">
+      <Filter>头文件\Inject</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\api_table.cpp">
+      <Filter>源文件\Bootstrap</Filter>
+    </ClCompile>
+    <ClCompile Include="src\injector.cpp">
+      <Filter>源文件\Inject</Filter>
+    </ClCompile>
+    <ClCompile Include="src\main.cpp">
+      <Filter>源文件\入口</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

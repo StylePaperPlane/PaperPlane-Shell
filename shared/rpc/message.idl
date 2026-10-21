@@ -1,0 +1,13 @@
+[
+    uuid(87654321-1234-5678-1234-567812345678),
+    version(2.0),
+    pointer_default(unique)
+]
+interface MessageRPC
+{
+    void JsonCall(
+        [in] handle_t IDL_handle,
+        [in, string] unsigned char* jsonInput,
+        [out, string] unsigned char** jsonOutput
+    );
+}

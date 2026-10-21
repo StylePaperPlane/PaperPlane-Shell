@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="头文件">
+      <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    </Filter>
+    <Filter Include="头文件\共享">
+      <UniqueIdentifier>{B3FAD2A5-825A-4D57-83E0-7D4B4317C0A1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\共享\Crypto">
+      <UniqueIdentifier>{E620AF0B-5431-4930-92A7-9FD9E079A7BC}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\共享\RPC">
+      <UniqueIdentifier>{FE1E4969-707F-4E39-AE28-F634A23E9F24}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Runtime">
+      <UniqueIdentifier>{A3069B1D-9B73-4F79-A9BA-AFA7C84D410B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Shell">
+      <UniqueIdentifier>{2D03B685-D9D0-4437-B8F1-C2A617B92906}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Security">
+      <UniqueIdentifier>{151B17D5-309A-4458-86B6-5FE0A6138D75}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Agent">
+      <UniqueIdentifier>{2BC8F6DD-8B20-4E9B-8A92-2A9A9FC8362F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="源文件\共享">
+      <UniqueIdentifier>{D940FDEB-BD9B-4B68-AFC5-0C358236A5F1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\共享\Crypto">
+      <UniqueIdentifier>{A6C4A8D8-B0A3-4C74-82C4-4C40C5B7969B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\共享\RPC">
+      <UniqueIdentifier>{D9473AF6-3273-4D55-894B-1A21C2D58E73}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\入口">
+      <UniqueIdentifier>{6C4B80D0-BEEE-44AB-9882-0D11C7A86F0A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Shell">
+      <UniqueIdentifier>{D06AB8F8-0AA2-49DA-B86E-1D809409684D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Security">
+      <UniqueIdentifier>{16DA4AF1-86CF-4F14-8C4A-BE5D3984A228}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Agent">
+      <UniqueIdentifier>{DD4A2A63-FCEE-4B34-8BAA-4A4CF4D563E8}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\shared\crypto\aes.h">
+      <Filter>头文件\共享\Crypto</Filter>
+    </ClInclude>
+    <ClInclude Include="..\shared\crypto\aes_core.h">
+      <Filter>头文件\共享\Crypto</Filter>
+    </ClInclude>
+    <ClInclude Include="..\shared\crypto\aes_tables.h">
+      <Filter>头文件\共享\Crypto</Filter>
+    </ClInclude>
+    <ClInclude Include="..\shared\rpc\message.h">
+      <Filter>头文件\共享\RPC</Filter>
+    </ClInclude>
+    <ClInclude Include="..\shared\rpc\transport_config.h">
+      <Filter>头文件\共享\RPC</Filter>
+    </ClInclude>
+    <ClInclude Include="..\shared\rpc\transport_crypto.h">
+      <Filter>头文件\共享\RPC</Filter>
+    </ClInclude>
+    <ClInclude Include="include\framework.h">
+      <Filter>头文件\Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="include\pch.h">
+      <Filter>头文件\Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="include\persistent_cmd.h">
+      <Filter>头文件\Shell</Filter>
+    </ClInclude>
+    <ClInclude Include="include\privilege.h">
+      <Filter>头文件\Security</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rpc_agent.h">
+      <Filter>头文件\Agent</Filter>
+    </ClInclude>
+    <ClInclude Include="include\nt_defs.h">
+      <Filter>头文件\Security</Filter>
+    </ClInclude>
+    <ClInclude Include="include\token_utils.h">
+      <Filter>头文件\Security</Filter>
+    </ClInclude>
+    <ClInclude Include="include\system_token.h">
+      <Filter>头文件\Security</Filter>
+    </ClInclude>
+    <ClInclude Include="include\ti_token.h">
+      <Filter>头文件\Security</Filter>
+    </ClInclude>
+    <ClInclude Include="include\token_stealer.h">
+      <Filter>头文件\Security</Filter>
+    </ClInclude>
+    <ClInclude Include="include\token_forge.h">
+      <Filter>头文件\Security</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\shared\crypto\aes_cbc.cpp">
+      <Filter>源文件\共享\Crypto</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\crypto\aes_core.cpp">
+      <Filter>源文件\共享\Crypto</Filter>
+    </ClCompile>
+    <ClCompile Include="..\shared\rpc\message_c.c">
+      <Filter>源文件\共享\RPC</Filter>
+    </ClCompile>
+    <ClCompile Include="src\dllmain.cpp">
+      <Filter>源文件\入口</Filter>
+    </ClCompile>
+    <ClCompile Include="src\persistent_cmd.cpp">
+      <Filter>源文件\Shell</Filter>
+    </ClCompile>
+    <ClCompile Include="src\privilege.cpp">
+      <Filter>源文件\Security</Filter>
+    </ClCompile>
+    <ClCompile Include="src\rpc_agent.cpp">
+      <Filter>源文件\Agent</Filter>
+    </ClCompile>
+    <ClCompile Include="src\token_utils.cpp">
+      <Filter>源文件\Security</Filter>
+    </ClCompile>
+    <ClCompile Include="src\system_token.cpp">
+      <Filter>源文件\Security</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ti_token.cpp">
+      <Filter>源文件\Security</Filter>
+    </ClCompile>
+    <ClCompile Include="src\token_stealer.cpp">
+      <Filter>源文件\Security</Filter>
+    </ClCompile>
+    <ClCompile Include="src\token_forge.cpp">
+      <Filter>源文件\Security</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>
