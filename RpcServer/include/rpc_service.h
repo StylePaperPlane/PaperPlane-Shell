@@ -2,6 +2,7 @@
 
 #include <rpc.h>
 
+#include "message.h"
 #include "server_state.h"
 
 void InitializeRpcService(ServerState& state);

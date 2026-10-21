@@ -1,32 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="源文件">
+    <Filter Include="Source Files">
       <UniqueIdentifier>{6A0D4B10-0EC6-4BA7-8B55-E9813328A003}</UniqueIdentifier>
       <Extensions>cpp;c</Extensions>
     </Filter>
-    <Filter Include="头文件">
+    <Filter Include="Header Files">
       <UniqueIdentifier>{6A0D4B10-0EC6-4BA7-8B55-E9813328A004}</UniqueIdentifier>
       <Extensions>h;hpp</Extensions>
     </Filter>
-    <Filter Include="协议定义">
+    <Filter Include="Protocol Definitions">
       <UniqueIdentifier>{6A0D4B10-0EC6-4BA7-8B55-E9813328A005}</UniqueIdentifier>
       <Extensions>idl;afc</Extensions>
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="message_c.c"><Filter>源文件</Filter></ClCompile>
-    <ClCompile Include="message_s.c"><Filter>源文件</Filter></ClCompile>
-    <ClCompile Include="rpc_client_config.cpp"><Filter>源文件</Filter></ClCompile>
+    <ClCompile Include="rpc_client_config.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="message.h"><Filter>头文件</Filter></ClInclude>
-    <ClInclude Include="rpc_client_config.h"><Filter>头文件</Filter></ClInclude>
-    <ClInclude Include="transport_config.h"><Filter>头文件</Filter></ClInclude>
-    <ClInclude Include="transport_crypto.h"><Filter>头文件</Filter></ClInclude>
+    <ClInclude Include="message.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="rpc_client_config.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="transport_config.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="transport_crypto.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="message.afc"><Filter>协议定义</Filter></None>
-    <None Include="message.idl"><Filter>协议定义</Filter></None>
+    <None Include="message.afc">
+      <Filter>Protocol Definitions</Filter>
+    </None>
+    <None Include="message.idl">
+      <Filter>Protocol Definitions</Filter>
+    </None>
   </ItemGroup>
 </Project>

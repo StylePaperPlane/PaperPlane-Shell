@@ -113,6 +113,7 @@
     <ClInclude Include="aes_core.h" />
     <ClInclude Include="aes_tables.h" />
   </ItemGroup>
+  <Import Project="$(ProjectDir)..\..\build\LLVM.Release.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />
 </Project>

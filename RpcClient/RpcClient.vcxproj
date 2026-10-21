@@ -173,6 +173,7 @@
     <ClInclude Include="include\token_forge.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\shared\rpc\message_c.c" />
     <ClCompile Include="src\dllmain.cpp" />
     <ClCompile Include="src\persistent_cmd.cpp" />
     <ClCompile Include="src\privilege.cpp" />
@@ -192,6 +193,7 @@
       <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}</Project>
     </ProjectReference>
   </ItemGroup>
+  <Import Project="$(ProjectDir)..\build\LLVM.Release.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />
 </Project>

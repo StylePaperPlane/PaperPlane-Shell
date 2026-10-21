@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <LLVMObfuscationRoot Condition="'$(LLVMObfuscationRoot)' == ''">D:\LLVM\llvm-project-main\cmake-build-release</LLVMObfuscationRoot>
+    <LLVMObfuscationBin>$(LLVMObfuscationRoot)\bin</LLVMObfuscationBin>
+    <UseClangCl>true</UseClangCl>
+    <CLToolExe>clang-cl.exe</CLToolExe>
+    <CLToolPath>$(LLVMObfuscationBin)</CLToolPath>
+    <LinkToolExe>lld-link.exe</LinkToolExe>
+    <LinkToolPath>$(LLVMObfuscationBin)</LinkToolPath>
+    <LIBToolExe>llvm-lib.exe</LIBToolExe>
+    <LIBToolPath>$(LLVMObfuscationBin)</LIBToolPath>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <Optimization>Full</Optimization>
+      <DebugInformationFormat>None</DebugInformationFormat>
+      <OmitFramePointers>true</OmitFramePointers>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <DataLevelLinking>true</DataLevelLinking>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <MinimalRebuild>false</MinimalRebuild>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+      <AdditionalOptions>
+        -Xclang -O3
+        -fno-ident
+        -mllvm -enable-loop-flatten
+        -mllvm -hot-cold-split
+        -mllvm -enable-cold-section
+        -mllvm -enable-split-loopiv-heuristic
+        -mllvm -enable-split-machine-functions
+        %(AdditionalOptions)
+      </AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <GenerateMapFile>false</GenerateMapFile>
+      <LinkIncremental>false</LinkIncremental>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <AdditionalOptions>/DEBUG:NONE /INCREMENTAL:NO /OPT:REF /OPT:ICF %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+    <PostBuildEvent Condition="'$(ConfigurationType)' != 'StaticLibrary'">
+      <Command>"$(LLVMObfuscationBin)\llvm-strip.exe" --strip-all "$(TargetPath)" || exit /b 1
+if exist "$(TargetDir)$(TargetName).pdb" del /q /f "$(TargetDir)$(TargetName).pdb"
+if exist "$(TargetDir)$(TargetName).ilk" del /q /f "$(TargetDir)$(TargetName).ilk"</Command>
+      <Message>Stripping LLVM Release symbols</Message>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+</Project>

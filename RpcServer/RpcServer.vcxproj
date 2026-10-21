@@ -140,6 +140,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\shared\rpc\message_s.c" />
     <ClCompile Include="src\client_registry.cpp" />
     <ClCompile Include="src\command_console.cpp" />
     <ClCompile Include="src\main.cpp" />
@@ -171,6 +172,7 @@
       <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}</Project>
     </ProjectReference>
   </ItemGroup>
+  <Import Project="$(ProjectDir)..\build\LLVM.Release.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />
 </Project>
