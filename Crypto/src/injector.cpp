@@ -3,9 +3,10 @@
 #include <Windows.h>
 #include <tlhelp32.h>
 
-#include <cstring>
+#include <cwchar>
 
 #include "api_table.h"
+#include "diag_log.h"
 
 namespace {
 
@@ -15,6 +16,7 @@ typedef BOOL(WINAPI* Process32NextWFn)(HANDLE, LPPROCESSENTRY32W);
 typedef BOOL(WINAPI* CloseHandleFn)(HANDLE);
 typedef HANDLE(WINAPI* OpenProcessFn)(DWORD, BOOL, DWORD);
 typedef LPVOID(WINAPI* VirtualAllocExFn)(HANDLE, LPVOID, SIZE_T, DWORD, DWORD);
+typedef BOOL(WINAPI* VirtualFreeExFn)(HANDLE, LPVOID, SIZE_T, DWORD);
 typedef BOOL(WINAPI* WriteProcessMemoryFn)(HANDLE, LPVOID, LPCVOID, SIZE_T, SIZE_T*);
 typedef HANDLE(WINAPI* CreateRemoteThreadFn)(
     HANDLE,
@@ -25,14 +27,43 @@ typedef HANDLE(WINAPI* CreateRemoteThreadFn)(
     DWORD,
     LPDWORD);
 typedef DWORD(WINAPI* WaitForSingleObjectFn)(HANDLE, DWORD);
-typedef HMODULE(WINAPI* LoadLibraryAFn)(LPCSTR);
+typedef HMODULE(WINAPI* LoadLibraryWFn)(LPCWSTR);
 
-DWORD GetProcessIdByName(const wchar_t* processName) {
+// The exact rights the remote-thread sequence needs, nothing more:
+//   VirtualAllocEx / VirtualFreeEx  -> PROCESS_VM_OPERATION
+//   WriteProcessMemory              -> PROCESS_VM_WRITE (+ VM_OPERATION)
+//   CreateRemoteThread              -> PROCESS_CREATE_THREAD
+// PROCESS_VM_READ, PROCESS_QUERY_INFORMATION and PROCESS_ALL_ACCESS are
+// deliberately absent: they add no capability to this sequence and are the
+// rights that turn a same-user, same-integrity target into an access-denied
+// failure once a Windows 11 process is protected or sits one level higher.
+constexpr DWORD kInjectionAccess =
+    PROCESS_CREATE_THREAD | PROCESS_VM_OPERATION | PROCESS_VM_WRITE;
+
+void SetLastErrorValue(DWORD* lastError, DWORD value) {
+    if (lastError != nullptr) {
+        *lastError = value;
+    }
+}
+
+DWORD GetProcessIdByName(const wchar_t* processName, bool* isCurrentProcess) {
     const auto createSnapshot = ResolveApi<CreateToolhelp32SnapshotFn>(H_CreateToolhelp32Snapshot);
     const auto processFirst = ResolveApi<Process32FirstWFn>(H_Process32FirstW);
     const auto processNext = ResolveApi<Process32NextWFn>(H_Process32NextW);
     const auto closeHandle = ResolveApi<CloseHandleFn>(H_CloseHandle);
 
+    if (isCurrentProcess != nullptr) {
+        *isCurrentProcess = false;
+    }
+
+    if (createSnapshot == nullptr ||
+        processFirst == nullptr ||
+        processNext == nullptr ||
+        closeHandle == nullptr) {
+        return 0;
+    }
+
+    DWORD currentProcessId = GetCurrentProcessId();
     DWORD processId = 0;
     HANDLE snapshot = createSnapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) {
@@ -44,8 +75,20 @@ DWORD GetProcessIdByName(const wchar_t* processName) {
 
     if (processFirst(snapshot, &processEntry)) {
         do {
-            if (_wcsicmp(processEntry.szExeFile, processName) == 0) {
-                processId = processEntry.th32ProcessID;
+            if (_wcsicmp(processEntry.szExeFile, processName) != 0) {
+                continue;
+            }
+
+            // Self wins: the loader and the injection target share the image
+            // name, and a leftover instance (for example an elevated one from
+            // a previous run) must never become the target. Picking that one
+            // produced the "Access denied while opening the target process"
+            // failure on every re-run.
+            if (processEntry.th32ProcessID == currentProcessId) {
+                processId = currentProcessId;
+                if (isCurrentProcess != nullptr) {
+                    *isCurrentProcess = true;
+                }
                 break;
             }
         } while (processNext(snapshot, &processEntry));
@@ -57,52 +100,142 @@ DWORD GetProcessIdByName(const wchar_t* processName) {
 
 }  // namespace
 
-bool InjectLibraryIntoProcess(const wchar_t* processName, const char* dllPath) {
-    const DWORD processId = GetProcessIdByName(processName);
+InjectionStatus InjectLibraryIntoProcess(
+    const wchar_t* processName,
+    const wchar_t* dllPath,
+    DWORD* lastError,
+    bool selfOnly) {
+    SetLastErrorValue(lastError, ERROR_SUCCESS);
+
+    // The elevated hand-off instance must land in itself: looking the image
+    // name up would find the still-running launcher (same name, lower
+    // integrity) and inject there instead.
+    bool injectedIntoCurrentProcess = selfOnly;
+    const DWORD processId = selfOnly
+        ? GetCurrentProcessId()
+        : GetProcessIdByName(processName, &injectedIntoCurrentProcess);
+    CryptoDiagLog(
+        "stage=inject_lookup target=%ls pid=%lu self=%d",
+        processName,
+        processId,
+        injectedIntoCurrentProcess ? 1 : 0);
     if (processId == 0) {
-        return false;
+        SetLastErrorValue(lastError, ERROR_NOT_FOUND);
+        return InjectionStatus::TargetNotFound;
     }
 
     const auto openProcess = ResolveApi<OpenProcessFn>(H_OpenProcess);
     const auto virtualAllocEx = ResolveApi<VirtualAllocExFn>(H_VirtualAllocEx);
+    const auto virtualFreeEx = ResolveApi<VirtualFreeExFn>(H_VirtualFreeEx);
     const auto writeProcessMemory = ResolveApi<WriteProcessMemoryFn>(H_WriteProcessMemory);
     const auto createRemoteThread = ResolveApi<CreateRemoteThreadFn>(H_CreateRemoteThread);
     const auto waitForSingleObject = ResolveApi<WaitForSingleObjectFn>(H_WaitForSingleObject);
     const auto closeHandle = ResolveApi<CloseHandleFn>(H_CloseHandle);
-    const auto loadLibraryA = ResolveApi<LoadLibraryAFn>(H_LoadLibraryA);
+    const auto loadLibraryW = ResolveApi<LoadLibraryWFn>(H_LoadLibraryW);
 
-    HANDLE processHandle = openProcess(PROCESS_ALL_ACCESS, FALSE, processId);
-    if (processHandle == NULL) {
-        return false;
+    if (openProcess == nullptr ||
+        virtualAllocEx == nullptr ||
+        writeProcessMemory == nullptr ||
+        createRemoteThread == nullptr ||
+        waitForSingleObject == nullptr ||
+        closeHandle == nullptr ||
+        loadLibraryW == nullptr) {
+        SetLastErrorValue(lastError, ERROR_PROC_NOT_FOUND);
+        return InjectionStatus::OpenProcessFailed;
     }
 
-    const SIZE_T pathLength = std::strlen(dllPath) + 1;
-    LPVOID remotePath = virtualAllocEx(processHandle, NULL, pathLength, MEM_COMMIT, PAGE_READWRITE);
-    if (remotePath == NULL) {
-        closeHandle(processHandle);
-        return false;
+    // Self-injection never needs OpenProcess: the current-process pseudo
+    // handle carries every right, so a standard user token can always inject
+    // into the loader itself. Only a separate target goes through OpenProcess
+    // with the minimal access mask.
+    const bool selfInjection = processId == GetCurrentProcessId();
+    HANDLE processHandle = selfInjection ? GetCurrentProcess() : nullptr;
+    if (!selfInjection || processHandle == nullptr) {
+        processHandle = openProcess(kInjectionAccess, FALSE, processId);
+    }
+    if (processHandle == nullptr) {
+        const DWORD error = GetLastError();
+        SetLastErrorValue(lastError, error);
+        CryptoDiagLog(
+            "stage=inject_open result=failed pid=%lu error=%lu",
+            processId,
+            error);
+        return error == ERROR_ACCESS_DENIED
+            ? InjectionStatus::AccessDenied
+            : InjectionStatus::OpenProcessFailed;
     }
 
-    if (!writeProcessMemory(processHandle, remotePath, dllPath, pathLength, NULL)) {
-        closeHandle(processHandle);
-        return false;
+    const auto releaseProcess = [&]() {
+        if (!selfInjection) {
+            closeHandle(processHandle);
+        }
+    };
+
+    const SIZE_T pathLength = (std::wcslen(dllPath) + 1) * sizeof(wchar_t);
+    LPVOID remotePath = virtualAllocEx(
+        processHandle,
+        nullptr,
+        pathLength,
+        MEM_COMMIT | MEM_RESERVE,
+        PAGE_READWRITE);
+    if (remotePath == nullptr) {
+        const DWORD error = GetLastError();
+        SetLastErrorValue(lastError, error);
+        releaseProcess();
+        CryptoDiagLog("stage=inject_alloc result=failed error=%lu", error);
+        return InjectionStatus::AllocationFailed;
+    }
+
+    if (!writeProcessMemory(
+            processHandle,
+            remotePath,
+            dllPath,
+            pathLength,
+            nullptr)) {
+        const DWORD error = GetLastError();
+        SetLastErrorValue(lastError, error);
+        if (virtualFreeEx != nullptr) {
+            virtualFreeEx(processHandle, remotePath, 0, MEM_RELEASE);
+        }
+        releaseProcess();
+        CryptoDiagLog("stage=inject_write result=failed error=%lu", error);
+        return InjectionStatus::WriteFailed;
     }
 
     HANDLE threadHandle = createRemoteThread(
         processHandle,
-        NULL,
+        nullptr,
         0,
-        reinterpret_cast<LPTHREAD_START_ROUTINE>(loadLibraryA),
+        reinterpret_cast<LPTHREAD_START_ROUTINE>(loadLibraryW),
         remotePath,
         0,
-        NULL);
-    if (threadHandle == NULL) {
-        closeHandle(processHandle);
-        return false;
+        nullptr);
+    if (threadHandle == nullptr) {
+        const DWORD error = GetLastError();
+        SetLastErrorValue(lastError, error);
+        if (virtualFreeEx != nullptr) {
+            virtualFreeEx(processHandle, remotePath, 0, MEM_RELEASE);
+        }
+        releaseProcess();
+        CryptoDiagLog("stage=inject_thread result=failed error=%lu", error);
+        return InjectionStatus::ThreadFailed;
     }
 
-    waitForSingleObject(threadHandle, INFINITE);
+    const DWORD waitResult = waitForSingleObject(threadHandle, INFINITE);
+    if (waitResult == WAIT_FAILED) {
+        SetLastErrorValue(lastError, GetLastError());
+    }
+
     closeHandle(threadHandle);
-    closeHandle(processHandle);
-    return true;
+    if (virtualFreeEx != nullptr) {
+        virtualFreeEx(processHandle, remotePath, 0, MEM_RELEASE);
+    }
+    releaseProcess();
+
+    if (waitResult == WAIT_FAILED) {
+        return InjectionStatus::ThreadFailed;
+    }
+
+    CryptoDiagLog("stage=inject_thread result=done pid=%lu", processId);
+    return InjectionStatus::Success;
 }

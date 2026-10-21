@@ -4,7 +4,6 @@
 #include <vector>
 
 BOOL IsRunAsAdmin();
-void SelfElevate();
 bool EnableDebugPrivilege();
 bool EnableAllPrivilegesForToken(HANDLE hToken);
 PSID GetSidForService(const std::wstring& serviceName);

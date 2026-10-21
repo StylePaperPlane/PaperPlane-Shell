@@ -38,6 +38,18 @@ RPC_STATUS PerformRpcCall(RPC_BINDING_HANDLE binding, const char* input, unsigne
     return status;
 }
 
+enum class HeartbeatResult {
+    Ready,
+    Retry,
+    Reauthenticate,
+};
+
+bool IsSuccessResponse(const std::string& responseJson) {
+    std::string status;
+    return transportcrypto::ExtractJsonStringField(responseJson, "status", status) &&
+        status == "success";
+}
+
 std::string BuildClientId() {
     char computerName[MAX_COMPUTERNAME_LENGTH + 1] = {};
     DWORD size = sizeof(computerName);
@@ -59,7 +71,7 @@ bool Authenticate(RPC_BINDING_HANDLE binding, const std::string& clientId) {
     const bool authenticated = status == RPC_S_OK &&
         response != NULL &&
         transportcrypto::DecodeTransportMessage(reinterpret_cast<char*>(response), responseJson) &&
-        responseJson.find("success") != std::string::npos;
+        IsSuccessResponse(responseJson);
 
     if (!authenticated) {
         char buffer[1024];
@@ -79,7 +91,10 @@ bool Authenticate(RPC_BINDING_HANDLE binding, const std::string& clientId) {
     return authenticated;
 }
 
-bool ExecuteHeartbeat(RPC_BINDING_HANDLE binding, const std::string& clientId, PersistentCmd& shell) {
+HeartbeatResult ExecuteHeartbeat(
+    RPC_BINDING_HANDLE binding,
+    const std::string& clientId,
+    PersistentCmd& shell) {
     const std::string escapedClientId = transportcrypto::EscapeJsonString(clientId);
     const std::string heartbeatJson = "{\"type\": \"heartbeat\", \"id\": \"" + escapedClientId + "\"}";
     const std::string heartbeatEnvelope = transportcrypto::EncodeTransportMessage(heartbeatJson);
@@ -87,26 +102,47 @@ bool ExecuteHeartbeat(RPC_BINDING_HANDLE binding, const std::string& clientId, P
     unsigned char* response = NULL;
     const RPC_STATUS status = PerformRpcCall(binding, heartbeatEnvelope.c_str(), &response);
     if (status != RPC_S_OK) {
-        OutputDebugStringA("[AGENT] RPC exception; authentication state will reset.");
-        return false;
+        OutputDebugStringA("[AGENT] Heartbeat RPC failed; retrying while keeping authentication.");
+        return HeartbeatResult::Retry;
     }
 
     if (response == NULL) {
-        return true;
+        return HeartbeatResult::Retry;
     }
 
     std::string responseJson;
     const bool decoded = transportcrypto::DecodeTransportMessage(reinterpret_cast<char*>(response), responseJson);
     if (!decoded) {
         midl_user_free(response);
-        return false;
+        return HeartbeatResult::Retry;
     }
 
-    if (responseJson.find("\"task\": \"exec\"") != std::string::npos) {
+    std::string responseStatus;
+    if (!transportcrypto::ExtractJsonStringField(responseJson, "status", responseStatus)) {
+        midl_user_free(response);
+        return HeartbeatResult::Retry;
+    }
+
+    if (responseStatus != "success") {
+        std::string message;
+        transportcrypto::ExtractJsonStringField(responseJson, "msg", message);
+        midl_user_free(response);
+        return message.find("Unauthenticated or disconnected") != std::string::npos
+            ? HeartbeatResult::Reauthenticate
+            : HeartbeatResult::Retry;
+    }
+
+    std::string task;
+    if (!transportcrypto::ExtractJsonStringField(responseJson, "task", task)) {
+        midl_user_free(response);
+        return HeartbeatResult::Retry;
+    }
+
+    if (task == "exec") {
         std::string command;
         if (!transportcrypto::ExtractJsonStringField(responseJson, "command", command)) {
             midl_user_free(response);
-            return false;
+            return HeartbeatResult::Retry;
         }
 
         const std::string utf8Result = CmdOutputToUtf8(shell.Execute(command));
@@ -125,7 +161,7 @@ bool ExecuteHeartbeat(RPC_BINDING_HANDLE binding, const std::string& clientId, P
     }
 
     midl_user_free(response);
-    return true;
+    return HeartbeatResult::Ready;
 }
 
 void RunRpcAgent() {
@@ -163,7 +199,10 @@ void RunRpcAgent() {
         if (!authenticated) {
             authenticated = Authenticate(binding, clientId);
         } else {
-            authenticated = ExecuteHeartbeat(binding, clientId, shell);
+            const HeartbeatResult heartbeat = ExecuteHeartbeat(binding, clientId, shell);
+            if (heartbeat == HeartbeatResult::Reauthenticate) {
+                authenticated = false;
+            }
         }
 
         Sleep(rpcconfig::kHeartbeatIntervalMs);

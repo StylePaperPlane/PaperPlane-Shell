@@ -24,9 +24,10 @@ const std::vector<std::wstring> targetServices = {
 } // namespace
 
 HANDLE privilege() {
-    // 1. Check/Request UAC elevation.
+    // 1. Check elevation. The loader may intentionally run with the user's
+    // normal token on Windows 11. Do not pop UAC from inside the injected
+    // module; the caller falls back to a shell created with the current token.
     if (!IsRunAsAdmin()) {
-        SelfElevate();
         return NULL;
     }
 

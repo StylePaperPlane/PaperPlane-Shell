@@ -6,7 +6,12 @@
 
 #include "server_state.h"
 
-std::shared_ptr<ClientState> RegisterClient(ServerState& state, const std::string& id);
+struct ClientRegistration {
+    std::shared_ptr<ClientState> client;
+    bool isNew = false;
+};
+
+ClientRegistration RegisterClient(ServerState& state, const std::string& id);
 std::shared_ptr<ClientState> FindClientById(ServerState& state, const std::string& id);
 std::shared_ptr<ClientState> FindClientBySessionIndex(ServerState& state, int sessionIndex);
 std::vector<std::shared_ptr<ClientState>> SnapshotClients(ServerState& state);

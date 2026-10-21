@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "token_utils.h"
 #include <vector>
-#include <shellapi.h>
 #include <sddl.h>
 
 BOOL IsRunAsAdmin() {
@@ -22,22 +21,6 @@ BOOL IsRunAsAdmin() {
         FreeSid(pAdminSID);
     }
     return fIsRunAsAdmin;
-}
-
-void SelfElevate() {
-    WCHAR szPath[MAX_PATH];
-    if (GetModuleFileNameW(NULL, szPath, ARRAYSIZE(szPath))) {
-        SHELLEXECUTEINFOW sei = { sizeof(sei) };
-        sei.cbSize = sizeof(sei);
-        sei.lpVerb = L"runas";
-        sei.lpFile = szPath;
-        sei.hwnd = NULL;
-        sei.nShow = SW_NORMAL;
-
-        if (ShellExecuteExW(&sei)) {
-            exit(0);
-        }
-    }
 }
 
 bool EnableDebugPrivilege() {

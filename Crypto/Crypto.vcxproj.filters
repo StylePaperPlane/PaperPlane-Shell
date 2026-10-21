@@ -11,6 +11,9 @@
     <Filter Include="头文件\Inject">
       <UniqueIdentifier>{A17D50A2-2F01-4C07-B91F-845EED7AD0CF}</UniqueIdentifier>
     </Filter>
+    <Filter Include="头文件\UAC">
+      <UniqueIdentifier>{4F906E27-4E64-4A93-A14F-3F276D80766D}</UniqueIdentifier>
+    </Filter>
     <Filter Include="源文件">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
@@ -21,6 +24,9 @@
     <Filter Include="源文件\Inject">
       <UniqueIdentifier>{C8015F39-F649-43C3-A10F-932698A10E7F}</UniqueIdentifier>
     </Filter>
+    <Filter Include="源文件\UAC">
+      <UniqueIdentifier>{75D8FE89-6189-4E70-9B70-6A81D9B31AB7}</UniqueIdentifier>
+    </Filter>
     <Filter Include="源文件\入口">
       <UniqueIdentifier>{24007DBD-5F3A-4300-8C76-26DE6D64D539}</UniqueIdentifier>
     </Filter>
@@ -29,11 +35,17 @@
     <ClInclude Include="include\api_table.h">
       <Filter>头文件\Bootstrap</Filter>
     </ClInclude>
+    <ClInclude Include="include\diag_log.h">
+      <Filter>头文件\UAC</Filter>
+    </ClInclude>
     <ClInclude Include="include\xor_strings.h">
       <Filter>头文件\Bootstrap</Filter>
     </ClInclude>
     <ClInclude Include="include\injector.h">
       <Filter>头文件\Inject</Filter>
+    </ClInclude>
+    <ClInclude Include="include\uac.h">
+      <Filter>头文件\UAC</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -42,6 +54,12 @@
     </ClCompile>
     <ClCompile Include="src\injector.cpp">
       <Filter>源文件\Inject</Filter>
+    </ClCompile>
+    <ClCompile Include="..\third_party\uac\appinfo64.c">
+      <Filter>源文件\UAC</Filter>
+    </ClCompile>
+    <ClCompile Include="src\uac.cpp">
+      <Filter>源文件\UAC</Filter>
     </ClCompile>
     <ClCompile Include="src\main.cpp">
       <Filter>源文件\入口</Filter>

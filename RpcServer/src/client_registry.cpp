@@ -2,16 +2,25 @@
 
 #include <utility>
 
-std::shared_ptr<ClientState> RegisterClient(ServerState& state, const std::string& id) {
+ClientRegistration RegisterClient(ServerState& state, const std::string& id) {
+    std::lock_guard<std::mutex> lock(state.clientsMutex);
+
+    const auto existing = state.clients.find(id);
+    if (existing != state.clients.end()) {
+        const std::shared_ptr<ClientState>& client = existing->second;
+        client->lastActiveTime = GetTickCount64();
+        client->isAuthenticated = true;
+        return {client, false};
+    }
+
     auto client = std::make_shared<ClientState>();
     client->id = id;
     client->sessionIndex = state.nextSessionIndex++;
     client->lastActiveTime = GetTickCount64();
     client->isAuthenticated = true;
 
-    std::lock_guard<std::mutex> lock(state.clientsMutex);
-    state.clients[id] = client;
-    return client;
+    state.clients.emplace(id, client);
+    return {client, true};
 }
 
 std::shared_ptr<ClientState> FindClientById(ServerState& state, const std::string& id) {

@@ -16,6 +16,39 @@ void CloseIfValid(HANDLE& handle) {
     }
 }
 
+// Every agent must end up with a usable shell. This path is the fallback that
+// runs whenever no higher-privilege token is available (standard user, or an
+// administrator on Windows 11 whose split token does not carry the debug
+// rights the impersonation chain needs): simply start cmd.exe with the token
+// this process already has.
+BOOL CreateShellWithCurrentToken(STARTUPINFOW& startupInfo, PROCESS_INFORMATION& processInfo) {
+    WCHAR cmdLine[] = L"cmd.exe /Q";
+    return CreateProcessW(
+        L"C:\\Windows\\System32\\cmd.exe",
+        cmdLine,
+        NULL,
+        NULL,
+        TRUE,
+        CREATE_UNICODE_ENVIRONMENT,
+        NULL,
+        NULL,
+        &startupInfo,
+        &processInfo);
+}
+
+bool IsElevatedProcess() {
+    HANDLE token = NULL;
+    TOKEN_ELEVATION elevation{};
+    DWORD returned = 0;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        return false;
+    }
+    const BOOL queried = GetTokenInformation(
+        token, TokenElevation, &elevation, sizeof(elevation), &returned);
+    CloseHandle(token);
+    return queried != FALSE && elevation.TokenIsElevated != 0;
+}
+
 }  // namespace
 
 PersistentCmd::PersistentCmd() {
@@ -54,30 +87,49 @@ bool PersistentCmd::Init() {
 
     WCHAR cmdLine[] = L"cmd.exe /Q";
 
-    HANDLE token = privilege();
+    // privilege() returns NULL (and never prompts) when the process is not
+    // elevated or cannot obtain a system token; the agent then keeps running
+    // with the current user's token instead of dying or popping UAC.
+    //
+    // When the loader already runs elevated (the default UAC hand-off), do not
+    // walk the SYSTEM/TrustedInstaller chain: it can block for a long time and
+    // the agent would have no shell at all. The current administrator token is
+    // enough to be usable.
+    HANDLE token = IsElevatedProcess() ? NULL : privilege();
+    BOOL created = FALSE;
+
     if (token == NULL) {
-        OutputDebugStringA("Failed to get token.\n");
-        Cleanup();
-        return false;
+        OutputDebugStringA("[AGENT] No elevated token; spawning shell with current user token.");
+        created = CreateShellWithCurrentToken(startupInfo, processInfo_);
+    } else {
+        created = CreateProcessWithTokenW(
+            token,
+            LOGON_WITH_PROFILE,
+            L"C:\\Windows\\System32\\cmd.exe",
+            cmdLine,
+            CREATE_UNICODE_ENVIRONMENT,
+            NULL,
+            NULL,
+            &startupInfo,
+            &processInfo_);
+
+        if (!created) {
+            char buffer[160];
+            sprintf_s(
+                buffer,
+                "[AGENT] CreateProcessWithTokenW failed (%lu); falling back to current user token.\n",
+                GetLastError());
+            OutputDebugStringA(buffer);
+            created = CreateShellWithCurrentToken(startupInfo, processInfo_);
+        }
+
+        RevertToSelf();
+        CloseHandle(token);
     }
-
-    const BOOL created = CreateProcessWithTokenW(
-        token,
-        LOGON_WITH_PROFILE,
-        L"C:\\Windows\\System32\\cmd.exe",
-        cmdLine,
-        CREATE_UNICODE_ENVIRONMENT,
-        NULL,
-        NULL,
-        &startupInfo,
-        &processInfo_);
-
-    RevertToSelf();
-    CloseHandle(token);
 
     if (!created) {
         char buf[256];
-        sprintf_s(buf, "CreateProcessWithTokenW failed with error code: %lu\n", GetLastError());
+        sprintf_s(buf, "CreateProcess failed with error code: %lu\n", GetLastError());
         OutputDebugStringA(buf);
         Cleanup();
         return false;

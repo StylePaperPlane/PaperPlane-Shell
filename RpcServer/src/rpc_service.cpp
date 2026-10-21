@@ -21,16 +21,22 @@ std::string BuildErrorResponse(const char* message) {
 }
 
 std::string HandleAuthRequest(ServerState& state, const std::string& request, const std::string& clientId) {
-    if (clientId.empty() || request.find(rpcconfig::kAuthToken) == std::string::npos) {
+    std::string token;
+    if (clientId.empty() ||
+        !transportcrypto::ExtractJsonStringField(request, "token", token) ||
+        token != rpcconfig::kAuthToken) {
         return "{\"status\": \"failed\", \"msg\": \"Invalid token\"}";
     }
 
-    const std::shared_ptr<ClientState> client = RegisterClient(state, clientId);
-    printf("\n[SUCCESS] 新客户端上线: [%d] %s\n", client->sessionIndex, client->id.c_str());
-    if (!state.inCommandMode.load()) {
-        printf("RPC-Remote-Shell > ");
+    const ClientRegistration registration = RegisterClient(state, clientId);
+    if (registration.isNew) {
+        const std::shared_ptr<ClientState>& client = registration.client;
+        printf("\n[SUCCESS] 新客户端上线: [%d] %s\n", client->sessionIndex, client->id.c_str());
+        if (!state.inCommandMode.load()) {
+            printf("RPC-Remote-Shell > ");
+        }
+        fflush(stdout);
     }
-    fflush(stdout);
 
     return "{\"status\": \"success\", \"msg\": \"Authenticated\"}";
 }
@@ -89,22 +95,28 @@ void JsonCall(handle_t IDL_handle, unsigned char* jsonInput, unsigned char** jso
             responseJson = BuildErrorResponse("Invalid encrypted payload");
         } else {
             transportcrypto::ExtractJsonStringField(request, "id", clientId);
+            std::string requestType;
+            transportcrypto::ExtractJsonStringField(request, "type", requestType);
 
-            if (request.find("\"type\": \"auth\"") != std::string::npos) {
+            if (requestType == "auth") {
                 responseJson = HandleAuthRequest(*g_serverState, request, clientId);
-            } else {
+            } else if (!clientId.empty()) {
                 const std::shared_ptr<ClientState> client = FindClientById(*g_serverState, clientId);
                 if (client == nullptr || !client->isAuthenticated.load()) {
                     responseJson = BuildErrorResponse("Unauthenticated or disconnected");
                 } else {
                     client->lastActiveTime = GetTickCount64();
 
-                    if (request.find("\"type\": \"heartbeat\"") != std::string::npos) {
+                    if (requestType == "heartbeat") {
                         responseJson = HandleHeartbeat(client);
-                    } else if (request.find("\"type\": \"result\"") != std::string::npos) {
+                    } else if (requestType == "result") {
                         responseJson = HandleResult(*g_serverState, client, request);
+                    } else {
+                        responseJson = BuildErrorResponse("Unknown request type");
                     }
                 }
+            } else {
+                responseJson = BuildErrorResponse("Missing client id");
             }
         }
     }
