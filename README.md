@@ -1,23 +1,42 @@
 # RpcInjection
 
-项目已经按职责拆成 4 层：
+## Architecture
 
-- `shared/crypto`：AES 与传输加密公共实现，客户端和服务端统一复用。
-- `shared/rpc`：RPC 协议头、MIDL 生成桩、传输配置与消息封装。
-- `RpcClient`：注入后的 RPC agent，按 `include/` + `src/` 划分，shell 管理与 RPC 轮询解耦。
-- `RpcServer`：控制台、客户端注册表、RPC 分发、主入口分离。
-- `Crypto`：注入器工具，拆成 API 解析层、注入层和最小入口。
-- `third_party/uac`：UAC 提权参考实现及 AppInfo RPC 生成桩。
+- `shared/crypto` (`SharedCrypto`): independent static library for AES primitives.
+- `shared/rpc` (`SharedRpc`): independent static library for MIDL stubs, transport configuration, RPC client configuration, and configuration hand-off.
+- `RpcClient`: injected RPC agent. It reads connection settings from the injector and owns shell/session behavior.
+- `RpcServer`: RPC listener, request router, client registry, and console UI.
+- `Crypto`: loader/elevation entry point, API resolution, and process injection.
+- `third_party/uac`: UAC reference implementation and AppInfo RPC stubs.
+- `decrypt`: diagnostic/decryption utilities.
 
-构建产物建议始终留在 VS 默认输出目录，不再把生成文件当作源码结构的一部分维护。
+## Usage
 
-## 提权与注入策略（Windows 11 修复后）
+Connection settings are required command-line arguments. No server address or
+port is compiled into the binaries.
 
-- **默认不提权**：`Crypto.exe` 直接用当前令牌注入（普通用户就是普通用户权限）。
-- **显式自提权**：`Crypto.exe --elevate` 走 CMLuaUtil 静默自提权（`Crypto/src/uac.cpp`），成功后由高完整性实例接管注入；失败则打印提示并用当前令牌继续，**不弹 UAC、不 `runas` 重启**。
-- 两条历史故障点已修：
-  1. `CoGetObject` 原来只从 `combase.dll` 解析，而 Windows 11 25H2 的 combase 不导出它（独立版走 ole32 导入表所以正常）→ 方法 41 一直 `api_missing`。现在同时从 `ole32.dll` 解析。
-  2. 提权调用必须排在 `InitializeApiTable()` **之后**，否则所有 `Api<>` 为空，策略/令牌类型全读默认值，入口提权必然失败。
-- 自注入直接使用 `GetCurrentProcess()` 伪句柄，不经过 `OpenProcess`；跨进程注入的 `OpenProcess` 只申请 `PROCESS_CREATE_THREAD | PROCESS_VM_OPERATION | PROCESS_VM_WRITE`。
-- `RpcClient` agent 拿不到高权限令牌（或提权链路失败）时，回退到当前用户令牌创建 `cmd.exe`，不会弹 UAC，也不会因为拿不到 SYSTEM 令牌而让 agent 静默失效。
-- 诊断日志：设置环境变量 `CRYPTO_DIAG=1`，日志写到 `%TEMP%\CryptoDiag.log`。注意：`--elevate` 拉起的子进程由 COM 服务器启动，不继承调用者环境变量，因此子进程不写该日志。
+Start the server:
+
+```text
+RpcServer.exe --endpoint 8888
+```
+
+Inject the client:
+
+```text
+Crypto.exe --server 127.0.0.1 --endpoint 8888
+```
+
+`Crypto.exe` attempts silent UAC elevation by default. Use `--no-elevate` to
+inject with the current token. The elevated hand-off preserves the original
+`--server`, `--endpoint`, and elevation options.
+
+The injector passes connection settings to the injected DLL through a
+per-target named shared mapping. The client DLL then creates the RPC binding;
+there is no second copy of the connection constants in `RpcClient`.
+
+## Build
+
+Open `RpcInjection.sln` and build the desired x64 or Win32 configuration.
+`SharedCrypto` and `SharedRpc` are built before their consumers through
+Visual Studio project references. Build outputs remain under `artifacts/`.

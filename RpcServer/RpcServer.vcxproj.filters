@@ -62,6 +62,9 @@
     <ClInclude Include="..\shared\rpc\message.h">
       <Filter>头文件\共享\RPC</Filter>
     </ClInclude>
+    <ClInclude Include="..\shared\rpc\rpc_client_config.h">
+      <Filter>头文件\共享\RPC</Filter>
+    </ClInclude>
     <ClInclude Include="..\shared\rpc\transport_config.h">
       <Filter>头文件\共享\RPC</Filter>
     </ClInclude>
@@ -83,17 +86,14 @@
     <ClInclude Include="include\rpc_service.h">
       <Filter>头文件\Service</Filter>
     </ClInclude>
+    <ClInclude Include="include\rpc_request_router.h">
+      <Filter>头文件\Service</Filter>
+    </ClInclude>
+    <ClInclude Include="include\server_options.h">
+      <Filter>头文件\Service</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\shared\crypto\aes_cbc.cpp">
-      <Filter>源文件\共享\Crypto</Filter>
-    </ClCompile>
-    <ClCompile Include="..\shared\crypto\aes_core.cpp">
-      <Filter>源文件\共享\Crypto</Filter>
-    </ClCompile>
-    <ClCompile Include="..\shared\rpc\message_s.c">
-      <Filter>源文件\共享\RPC</Filter>
-    </ClCompile>
     <ClCompile Include="src\client_registry.cpp">
       <Filter>源文件\Session</Filter>
     </ClCompile>
@@ -103,7 +103,13 @@
     <ClCompile Include="src\main.cpp">
       <Filter>源文件\入口</Filter>
     </ClCompile>
+    <ClCompile Include="src\rpc_request_router.cpp">
+      <Filter>源文件\Service</Filter>
+    </ClCompile>
     <ClCompile Include="src\rpc_service.cpp">
+      <Filter>源文件\Service</Filter>
+    </ClCompile>
+    <ClCompile Include="src\server_options.cpp">
       <Filter>源文件\Service</Filter>
     </ClCompile>
   </ItemGroup>

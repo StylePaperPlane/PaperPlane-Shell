@@ -35,6 +35,9 @@
     <ClInclude Include="include\api_table.h">
       <Filter>头文件\Bootstrap</Filter>
     </ClInclude>
+    <ClInclude Include="include\crypto_options.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="include\diag_log.h">
       <Filter>头文件\UAC</Filter>
     </ClInclude>
@@ -47,10 +50,16 @@
     <ClInclude Include="include\uac.h">
       <Filter>头文件\UAC</Filter>
     </ClInclude>
+    <ClInclude Include="..\shared\rpc\rpc_client_config.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\api_table.cpp">
       <Filter>源文件\Bootstrap</Filter>
+    </ClCompile>
+    <ClCompile Include="src\crypto_options.cpp">
+      <Filter>源文件\入口</Filter>
     </ClCompile>
     <ClCompile Include="src\injector.cpp">
       <Filter>源文件\Inject</Filter>

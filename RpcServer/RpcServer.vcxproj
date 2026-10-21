@@ -140,26 +140,36 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\shared\crypto\aes_cbc.cpp" />
-    <ClCompile Include="..\shared\crypto\aes_core.cpp" />
-    <ClCompile Include="..\shared\rpc\message_s.c" />
     <ClCompile Include="src\client_registry.cpp" />
     <ClCompile Include="src\command_console.cpp" />
     <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\rpc_request_router.cpp" />
     <ClCompile Include="src\rpc_service.cpp" />
+    <ClCompile Include="src\server_options.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\shared\crypto\aes.h" />
     <ClInclude Include="..\shared\crypto\aes_core.h" />
     <ClInclude Include="..\shared\crypto\aes_tables.h" />
     <ClInclude Include="..\shared\rpc\message.h" />
+    <ClInclude Include="..\shared\rpc\rpc_client_config.h" />
     <ClInclude Include="..\shared\rpc\transport_config.h" />
     <ClInclude Include="..\shared\rpc\transport_crypto.h" />
     <ClInclude Include="include\client_registry.h" />
     <ClInclude Include="include\client_state.h" />
     <ClInclude Include="include\command_console.h" />
+    <ClInclude Include="include\rpc_request_router.h" />
     <ClInclude Include="include\rpc_service.h" />
+    <ClInclude Include="include\server_options.h" />
     <ClInclude Include="include\server_state.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\shared\crypto\SharedCrypto.vcxproj">
+      <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA001}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\shared\rpc\SharedRpc.vcxproj">
+      <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />

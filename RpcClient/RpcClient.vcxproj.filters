@@ -65,6 +65,9 @@
     <ClInclude Include="..\shared\rpc\message.h">
       <Filter>头文件\共享\RPC</Filter>
     </ClInclude>
+    <ClInclude Include="..\shared\rpc\rpc_client_config.h">
+      <Filter>头文件\共享\RPC</Filter>
+    </ClInclude>
     <ClInclude Include="..\shared\rpc\transport_config.h">
       <Filter>头文件\共享\RPC</Filter>
     </ClInclude>
@@ -84,6 +87,9 @@
       <Filter>头文件\Security</Filter>
     </ClInclude>
     <ClInclude Include="include\rpc_agent.h">
+      <Filter>头文件\Agent</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rpc_session_client.h">
       <Filter>头文件\Agent</Filter>
     </ClInclude>
     <ClInclude Include="include\nt_defs.h">
@@ -106,15 +112,6 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\shared\crypto\aes_cbc.cpp">
-      <Filter>源文件\共享\Crypto</Filter>
-    </ClCompile>
-    <ClCompile Include="..\shared\crypto\aes_core.cpp">
-      <Filter>源文件\共享\Crypto</Filter>
-    </ClCompile>
-    <ClCompile Include="..\shared\rpc\message_c.c">
-      <Filter>源文件\共享\RPC</Filter>
-    </ClCompile>
     <ClCompile Include="src\dllmain.cpp">
       <Filter>源文件\入口</Filter>
     </ClCompile>
@@ -125,6 +122,9 @@
       <Filter>源文件\Security</Filter>
     </ClCompile>
     <ClCompile Include="src\rpc_agent.cpp">
+      <Filter>源文件\Agent</Filter>
+    </ClCompile>
+    <ClCompile Include="src\rpc_session_client.cpp">
       <Filter>源文件\Agent</Filter>
     </ClCompile>
     <ClCompile Include="src\token_utils.cpp">

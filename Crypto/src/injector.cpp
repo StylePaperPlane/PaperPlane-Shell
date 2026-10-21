@@ -103,6 +103,7 @@ DWORD GetProcessIdByName(const wchar_t* processName, bool* isCurrentProcess) {
 InjectionStatus InjectLibraryIntoProcess(
     const wchar_t* processName,
     const wchar_t* dllPath,
+    const RpcClientConfig& clientConfig,
     DWORD* lastError,
     bool selfOnly) {
     SetLastErrorValue(lastError, ERROR_SUCCESS);
@@ -122,6 +123,13 @@ InjectionStatus InjectLibraryIntoProcess(
     if (processId == 0) {
         SetLastErrorValue(lastError, ERROR_NOT_FOUND);
         return InjectionStatus::TargetNotFound;
+    }
+
+    RpcClientConfigPublisher configPublisher;
+    if (!configPublisher.Publish(processId, clientConfig)) {
+        SetLastErrorValue(lastError, GetLastError());
+        CryptoDiagLog("stage=inject_config result=failed pid=%lu", processId);
+        return InjectionStatus::ConfigurationFailed;
     }
 
     const auto openProcess = ResolveApi<OpenProcessFn>(H_OpenProcess);

@@ -6,4 +6,4 @@ enum class ElevationResult {
     Failed,
 };
 
-ElevationResult EnsureElevatedForInjection();
+ElevationResult EnsureElevatedForInjection(const wchar_t* forwardedParameters);

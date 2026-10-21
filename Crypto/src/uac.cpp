@@ -1261,7 +1261,7 @@ extern "C" void __RPC_USER MIDL_user_free(void* buffer) {
 }
 #endif
 
-ElevationResult EnsureElevatedForInjection() {
+ElevationResult EnsureElevatedForInjection(const wchar_t* forwardedParameters) {
     const DWORD forcedMethod = ReadForcedUacMethod();
     const bool elevated = IsCurrentProcessElevated();
     const TOKEN_ELEVATION_TYPE elevationType = QueryElevationType();
@@ -1289,23 +1289,32 @@ ElevationResult EnsureElevatedForInjection() {
 
     wchar_t executablePath[MAX_PATH * 2]{};
     wchar_t quotedCommandLine[MAX_PATH * 4]{};
-    wchar_t handoffCommandLine[MAX_PATH * 4]{};
+    wchar_t handoffCommandLine[MAX_PATH * 8]{};
+    wchar_t elevationParameters[MAX_PATH * 6]{};
     if (!GetCurrentExecutable(executablePath) ||
         !BuildQuotedExecutable(quotedCommandLine)) {
         return ElevationResult::Failed;
     }
-    // Every carrier must tell the elevated copy to inject into itself. Without
-    // the marker the SYSTEM/High instance re-enters the elevation path.
-    if (std::wcschr(executablePath, L' ') == nullptr) {
-        swprintf_s(
-            handoffCommandLine,
-            L"%s --elevated-instance",
-            executablePath);
-    } else {
-        swprintf_s(
-            handoffCommandLine,
-            L"%s --elevated-instance",
-            quotedCommandLine);
+
+    const wchar_t* forwarded = forwardedParameters == nullptr
+        ? L""
+        : forwardedParameters;
+    const int parameterLength = *forwarded == L'\0'
+        ? swprintf_s(elevationParameters, L"--elevated-instance")
+        : swprintf_s(
+            elevationParameters,
+            L" %s --elevated-instance",
+            forwarded);
+    const int handoffLength = swprintf_s(
+        handoffCommandLine,
+        L"%s%s",
+        std::wcschr(executablePath, L' ') == nullptr
+            ? executablePath
+            : quotedCommandLine,
+        elevationParameters);
+    if (parameterLength <= 0 || handoffLength <= 0) {
+        SecureWipe(elevationParameters);
+        return ElevationResult::Failed;
     }
 
     const DWORD build = QueryBuildNumber();
@@ -1330,7 +1339,7 @@ ElevationResult EnsureElevatedForInjection() {
     if (forcedMethod == 34) {
         relaunched = TryTaskSchedulerElevation(handoffCommandLine);
     } else if (forcedMethod == 41) {
-        relaunched = TryCmluaElevation(executablePath, nullptr);
+        relaunched = TryCmluaElevation(executablePath, elevationParameters);
 #if defined(_M_X64)
     } else if (forcedMethod == 59) {
         relaunched = TryAppInfoElevation(handoffCommandLine);
@@ -1349,7 +1358,7 @@ ElevationResult EnsureElevatedForInjection() {
         }
 #endif
         if (!relaunched) {
-            relaunched = TryCmluaElevation(executablePath, nullptr);
+            relaunched = TryCmluaElevation(executablePath, elevationParameters);
         }
     }
 
@@ -1365,6 +1374,7 @@ ElevationResult EnsureElevatedForInjection() {
 
     SecureWipe(executablePath);
     SecureWipe(quotedCommandLine);
+    SecureWipe(elevationParameters);
     CryptoDiagLog("stage=elevation_end result=%s",
         relaunched ? "relaunched" : "failed");
     return relaunched ? ElevationResult::RelaunchedElevated : ElevationResult::Failed;

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="源文件">
+      <UniqueIdentifier>{1A0D4B10-0EC6-4BA7-8B55-E9813328A001}</UniqueIdentifier>
+      <Extensions>cpp;c</Extensions>
+    </Filter>
+    <Filter Include="头文件">
+      <UniqueIdentifier>{1A0D4B10-0EC6-4BA7-8B55-E9813328A002}</UniqueIdentifier>
+      <Extensions>h;hpp</Extensions>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="aes_cbc.cpp"><Filter>源文件</Filter></ClCompile>
+    <ClCompile Include="aes_core.cpp"><Filter>源文件</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="aes.h"><Filter>头文件</Filter></ClInclude>
+    <ClInclude Include="aes_core.h"><Filter>头文件</Filter></ClInclude>
+    <ClInclude Include="aes_tables.h"><Filter>头文件</Filter></ClInclude>
+  </ItemGroup>
+</Project>

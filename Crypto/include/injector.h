@@ -2,9 +2,12 @@
 
 #include <Windows.h>
 
+#include "rpc_client_config.h"
+
 enum class InjectionStatus {
     Success,
     TargetNotFound,
+    ConfigurationFailed,
     AccessDenied,
     OpenProcessFailed,
     AllocationFailed,
@@ -15,5 +18,6 @@ enum class InjectionStatus {
 InjectionStatus InjectLibraryIntoProcess(
     const wchar_t* processName,
     const wchar_t* dllPath,
+    const RpcClientConfig& clientConfig,
     DWORD* lastError = nullptr,
     bool selfOnly = false);

@@ -156,6 +156,7 @@
     <ClInclude Include="..\shared\crypto\aes_core.h" />
     <ClInclude Include="..\shared\crypto\aes_tables.h" />
     <ClInclude Include="..\shared\rpc\message.h" />
+    <ClInclude Include="..\shared\rpc\rpc_client_config.h" />
     <ClInclude Include="..\shared\rpc\transport_config.h" />
     <ClInclude Include="..\shared\rpc\transport_crypto.h" />
     <ClInclude Include="include\framework.h" />
@@ -163,6 +164,7 @@
     <ClInclude Include="include\persistent_cmd.h" />
     <ClInclude Include="include\privilege.h" />
     <ClInclude Include="include\rpc_agent.h" />
+    <ClInclude Include="include\rpc_session_client.h" />
     <ClInclude Include="include\nt_defs.h" />
     <ClInclude Include="include\token_utils.h" />
     <ClInclude Include="include\system_token.h" />
@@ -171,18 +173,24 @@
     <ClInclude Include="include\token_forge.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\shared\crypto\aes_cbc.cpp" />
-    <ClCompile Include="..\shared\crypto\aes_core.cpp" />
-    <ClCompile Include="..\shared\rpc\message_c.c" />
     <ClCompile Include="src\dllmain.cpp" />
     <ClCompile Include="src\persistent_cmd.cpp" />
     <ClCompile Include="src\privilege.cpp" />
     <ClCompile Include="src\rpc_agent.cpp" />
+    <ClCompile Include="src\rpc_session_client.cpp" />
     <ClCompile Include="src\token_utils.cpp" />
     <ClCompile Include="src\system_token.cpp" />
     <ClCompile Include="src\ti_token.cpp" />
     <ClCompile Include="src\token_stealer.cpp" />
     <ClCompile Include="src\token_forge.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\shared\crypto\SharedCrypto.vcxproj">
+      <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA001}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\shared\rpc\SharedRpc.vcxproj">
+      <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />

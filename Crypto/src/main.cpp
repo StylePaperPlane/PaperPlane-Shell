@@ -3,11 +3,14 @@
 
 #include <cstring>
 #include <cwchar>
+#include <cwctype>
 #include <iterator>
 
 #include "api_table.h"
+#include "crypto_options.h"
 #include "diag_log.h"
 #include "injector.h"
+#include "rpc_client_config.h"
 #include "uac.h"
 #include "xor_strings.h"
 
@@ -86,6 +89,8 @@ const char* InjectionStatusName(InjectionStatus status) {
         return "success";
     case InjectionStatus::TargetNotFound:
         return "target_not_found";
+    case InjectionStatus::ConfigurationFailed:
+        return "configuration_failed";
     case InjectionStatus::AccessDenied:
         return "access_denied";
     case InjectionStatus::OpenProcessFailed:
@@ -100,22 +105,45 @@ const char* InjectionStatusName(InjectionStatus status) {
     return "unknown";
 }
 
+const wchar_t* FindForwardedArguments() {
+    const wchar_t* cursor = GetCommandLineW();
+    if (cursor == nullptr || *cursor == L'\0') {
+        return L"";
+    }
+
+    if (*cursor == L'"') {
+        ++cursor;
+        while (*cursor != L'\0' && *cursor != L'"') {
+            ++cursor;
+        }
+        if (*cursor == L'"') {
+            ++cursor;
+        }
+    } else {
+        while (*cursor != L'\0' && !std::iswspace(*cursor)) {
+            ++cursor;
+        }
+    }
+
+    while (*cursor != L'\0' && std::iswspace(*cursor)) {
+        ++cursor;
+    }
+    return cursor;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
-    // UAC is the default entry behaviour: try the silent paths first, then the
-    // ordinary consent prompt. --no-elevate keeps the old "inject with the
-    // current token" behaviour.
-    bool requestElevation = true;
-    bool elevatedInstance = false;
-    for (int index = 1; index < argc; ++index) {
-        if (std::strcmp(argv[index], "--no-elevate") == 0) {
-            requestElevation = false;
-        } else if (std::strcmp(argv[index], "--elevated-instance") == 0) {
-            // Set by the elevation carrier (cmd.exe) for the hand-off child.
-            elevatedInstance = true;
-            requestElevation = false;
-        }
+    CryptoOptions options;
+    std::string optionError;
+    if (!ParseCryptoOptions(argc, argv, options, optionError)) {
+        printf("%s\n\n", optionError.c_str());
+        PrintCryptoUsage();
+        return 1;
+    }
+    if (options.showHelp) {
+        PrintCryptoUsage();
+        return 0;
     }
 
     const bool elevated = IsProcessElevated();
@@ -138,13 +166,26 @@ int main(int argc, char** argv) {
     // prompt. The elevated instance is verified to exist before this process
     // exits, so a cancelled or no-op elevation continues here with the
     // current token instead of leaving nothing behind.
-    if (requestElevation && !elevated) {
-        const ElevationResult elevation = EnsureElevatedForInjection();
+    if (options.requestElevation && !elevated) {
+        const ElevationResult elevation = EnsureElevatedForInjection(
+            FindForwardedArguments());
         CryptoDiagLog("stage=elevate_request result=%d", static_cast<int>(elevation));
         if (elevation == ElevationResult::RelaunchedElevated) {
             return 0;
         }
         printf("Elevation unavailable; continuing with the current token.\n");
+    }
+
+    RpcClientConfig clientConfig{};
+    std::string configError;
+    if (!BuildRpcClientConfig(
+            options.serverAddress,
+            options.endpoint,
+            clientConfig,
+            configError)) {
+        printf("%s\n", configError.c_str());
+        WaitForExitPrompt();
+        return 1;
     }
 
     char dllName[32]{};
@@ -190,8 +231,9 @@ int main(int argc, char** argv) {
     const InjectionStatus status = InjectLibraryIntoProcess(
         targetProcessName,
         dllPath,
+        clientConfig,
         &injectionError,
-        elevatedInstance);
+        options.elevatedInstance);
     CryptoDiagLog(
         "stage=inject_result status=%s error=%lu",
         InjectionStatusName(status),
@@ -200,6 +242,7 @@ int main(int argc, char** argv) {
     SecureZeroMemory(dllName, sizeof(dllName));
     SecureZeroMemory(dllPath, sizeof(dllPath));
     SecureZeroMemory(targetProcessName, sizeof(targetProcessName));
+    SecureZeroMemory(&clientConfig, sizeof(clientConfig));
 
     if (status == InjectionStatus::Success) {
         printf("Injection successful. Keeping process alive. Press Enter to exit...\n");
@@ -211,6 +254,9 @@ int main(int argc, char** argv) {
     case InjectionStatus::TargetNotFound:
         printf("Target process \"crypto.exe\" is not running.\n");
         printf("Start the target first, then run Crypto.exe.\n");
+        break;
+    case InjectionStatus::ConfigurationFailed:
+        printf("Could not publish RPC client configuration (error %lu).\n", injectionError);
         break;
     case InjectionStatus::AccessDenied:
         // Do not relaunch through UAC here: that was the Windows 11 failure
