@@ -1,9 +1,9 @@
 #include <Windows.h>
-#include <stdio.h>
 
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
+#include <iostream>
 #include <iterator>
 
 #include "api_table.h"
@@ -61,8 +61,8 @@ bool BuildDllPath(char* dllName, size_t dllNameCapacity, wchar_t* dllPath, size_
 }
 
 void WaitForExitPrompt() {
-    printf("Press Enter to exit...\n");
-    (void)getchar();
+    DEBUG_LOG("Press Enter to exit...\n");
+    (void)std::cin.get();
 }
 
 bool IsProcessElevated() {
@@ -137,7 +137,7 @@ int main(int argc, char** argv) {
     CryptoOptions options;
     std::string optionError;
     if (!ParseCryptoOptions(argc, argv, options, optionError)) {
-        printf("%s\n\n", optionError.c_str());
+        DEBUG_ERROR(optionError, "\n\n");
         PrintCryptoUsage();
         return 1;
     }
@@ -147,20 +147,22 @@ int main(int argc, char** argv) {
     }
 
     const bool elevated = IsProcessElevated();
-    CryptoDiagLog(
-        "stage=process_start pid=%lu elevated=%d",
+    DEBUG_LOG(
+        "stage=process_start pid=",
         GetCurrentProcessId(),
-        elevated ? 1 : 0);
+        " elevated=",
+        elevated ? 1 : 0,
+        '\n');
 
     // The hash-resolved API table must exist before any Api<> call, including
     // the ones the elevation path uses (registry policy, token type, COM).
     if (!InitializeApiTable()) {
-        CryptoDiagLog("stage=api_init result=failed");
-        printf("Init failed\n");
+        DEBUG_ERROR("stage=api_init result=failed\n");
+        DEBUG_ERROR("Init failed\n");
         WaitForExitPrompt();
         return 1;
     }
-    CryptoDiagLog("stage=api_init result=ok");
+    DEBUG_LOG("stage=api_init result=ok\n");
 
     // Entry elevation: silent methods first, then the standard UAC consent
     // prompt. The elevated instance is verified to exist before this process
@@ -169,11 +171,14 @@ int main(int argc, char** argv) {
     if (options.requestElevation && !elevated) {
         const ElevationResult elevation = EnsureElevatedForInjection(
             FindForwardedArguments());
-        CryptoDiagLog("stage=elevate_request result=%d", static_cast<int>(elevation));
+        DEBUG_LOG(
+            "stage=elevate_request result=",
+            static_cast<int>(elevation),
+            '\n');
         if (elevation == ElevationResult::RelaunchedElevated) {
             return 0;
         }
-        printf("Elevation unavailable; continuing with the current token.\n");
+        DEBUG_ERROR("Elevation unavailable; continuing with the current token.\n");
     }
 
     RpcClientConfig clientConfig{};
@@ -183,7 +188,7 @@ int main(int argc, char** argv) {
             options.endpoint,
             clientConfig,
             configError)) {
-        printf("%s\n", configError.c_str());
+        DEBUG_ERROR(configError, '\n');
         WaitForExitPrompt();
         return 1;
     }
@@ -194,9 +199,9 @@ int main(int argc, char** argv) {
 
     wchar_t dllPath[MAX_PATH * 2]{};
     if (!BuildDllPath(dllName, sizeof(dllName), dllPath, std::size(dllPath))) {
-        CryptoDiagLog("stage=dll_path result=failed");
+        DEBUG_ERROR("stage=dll_path result=failed\n");
+        DEBUG_ERROR("Failed to build DLL path\n");
         SecureZeroMemory(dllName, sizeof(dllName));
-        printf("Failed to build DLL path\n");
         WaitForExitPrompt();
         return 1;
     }
@@ -205,21 +210,25 @@ int main(int argc, char** argv) {
     std::memcpy(targetProcessName, kEncryptedTargetProcess, sizeof(kEncryptedTargetProcess));
     XorDecrypt(targetProcessName, 11);
 
-    CryptoDiagLog(
-        "stage=inject_begin target=%ls dll=%ls",
-        targetProcessName,
-        dllPath);
+    DEBUG_LOG(
+        "stage=inject_begin target=",
+        rpc::diagnostics::Narrow(targetProcessName),
+        " dll=",
+        rpc::diagnostics::Narrow(dllPath),
+        '\n');
 
     const DWORD dllAttributes = GetFileAttributesW(dllPath);
     if (dllAttributes == INVALID_FILE_ATTRIBUTES ||
         (dllAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
         const DWORD error = GetLastError();
-        CryptoDiagLog(
-            "stage=dll_check result=missing dll=%ls error=%lu",
-            dllPath,
-            error);
-        printf("RpcClient.dll was not found next to Crypto.exe.\n");
-        printf("Expected: %ls\n", dllPath);
+        DEBUG_ERROR(
+            "stage=dll_check result=missing dll=",
+            rpc::diagnostics::Narrow(dllPath),
+            " error=",
+            error,
+            '\n');
+        DEBUG_ERROR("RpcClient.dll was not found next to Crypto.exe.\n");
+        DEBUG_ERROR("Expected: ", rpc::diagnostics::Narrow(dllPath), '\n');
         SecureZeroMemory(dllName, sizeof(dllName));
         SecureZeroMemory(dllPath, sizeof(dllPath));
         SecureZeroMemory(targetProcessName, sizeof(targetProcessName));
@@ -234,10 +243,21 @@ int main(int argc, char** argv) {
         clientConfig,
         &injectionError,
         options.elevatedInstance);
-    CryptoDiagLog(
-        "stage=inject_result status=%s error=%lu",
-        InjectionStatusName(status),
-        injectionError);
+    if (status == InjectionStatus::Success) {
+        DEBUG_LOG(
+            "stage=inject_result status=",
+            InjectionStatusName(status),
+            " error=",
+            injectionError,
+            '\n');
+    } else {
+        DEBUG_ERROR(
+            "stage=inject_result status=",
+            InjectionStatusName(status),
+            " error=",
+            injectionError,
+            '\n');
+    }
 
     SecureZeroMemory(dllName, sizeof(dllName));
     SecureZeroMemory(dllPath, sizeof(dllPath));
@@ -245,42 +265,45 @@ int main(int argc, char** argv) {
     SecureZeroMemory(&clientConfig, sizeof(clientConfig));
 
     if (status == InjectionStatus::Success) {
-        printf("Injection successful. Keeping process alive. Press Enter to exit...\n");
-        (void)getchar();
+        DEBUG_LOG("Injection successful. Keeping process alive. Press Enter to exit...\n");
+        (void)std::cin.get();
         return 0;
     }
 
     switch (status) {
     case InjectionStatus::TargetNotFound:
-        printf("Target process \"crypto.exe\" is not running.\n");
-        printf("Start the target first, then run Crypto.exe.\n");
+        DEBUG_ERROR("Target process \"crypto.exe\" is not running.\n");
+        DEBUG_ERROR("Start the target first, then run Crypto.exe.\n");
         break;
     case InjectionStatus::ConfigurationFailed:
-        printf("Could not publish RPC client configuration (error %lu).\n", injectionError);
+        DEBUG_ERROR(
+            "Could not publish RPC client configuration (error ",
+            injectionError,
+            ").\n");
         break;
     case InjectionStatus::AccessDenied:
         // Do not relaunch through UAC here: that was the Windows 11 failure
         // mode (the loader exited while Windows showed a consent prompt).
         // Report the real cause and let the operator decide.
-        printf("Access denied while opening the target process.\n");
-        printf("The target runs at a higher integrity level than this process.\n");
-        printf("Start the target at the same level, or right-click Crypto.exe\n");
-        printf("and choose \"Run as administrator\" on purpose.\n");
+        DEBUG_ERROR("Access denied while opening the target process.\n");
+        DEBUG_ERROR("The target runs at a higher integrity level than this process.\n");
+        DEBUG_ERROR("Start the target at the same level, or right-click Crypto.exe\n");
+        DEBUG_ERROR("and choose \"Run as administrator\" on purpose.\n");
         break;
     case InjectionStatus::OpenProcessFailed:
-        printf("OpenProcess failed (error %lu).\n", injectionError);
+        DEBUG_ERROR("OpenProcess failed (error ", injectionError, ").\n");
         break;
     case InjectionStatus::AllocationFailed:
-        printf("VirtualAllocEx failed (error %lu).\n", injectionError);
+        DEBUG_ERROR("VirtualAllocEx failed (error ", injectionError, ").\n");
         break;
     case InjectionStatus::WriteFailed:
-        printf("WriteProcessMemory failed (error %lu).\n", injectionError);
+        DEBUG_ERROR("WriteProcessMemory failed (error ", injectionError, ").\n");
         break;
     case InjectionStatus::ThreadFailed:
-        printf("CreateRemoteThread failed (error %lu).\n", injectionError);
+        DEBUG_ERROR("CreateRemoteThread failed (error ", injectionError, ").\n");
         break;
     default:
-        printf("Injection failed (error %lu).\n", injectionError);
+        DEBUG_ERROR("Injection failed (error ", injectionError, ").\n");
         break;
     }
 

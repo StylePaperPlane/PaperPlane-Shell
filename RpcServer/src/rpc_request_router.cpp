@@ -2,11 +2,10 @@
 
 #include "rpc_request_router.h"
 
-#include <stdio.h>
-
 #include <string>
 
 #include "client_registry.h"
+#include "diag_log.h"
 #include "transport_config.h"
 #include "transport_crypto.h"
 
@@ -32,13 +31,15 @@ std::string RpcRequestRouter::HandleAuthRequest(
     const ClientRegistration registration = RegisterClient(state_, clientId);
     if (registration.isNew) {
         const std::shared_ptr<ClientState>& client = registration.client;
-        printf("\n[SUCCESS] 新客户端上线: [%d] %s\n",
+        DEBUG_LOG(
+            "\n[SUCCESS] 新客户端上线: [",
             client->sessionIndex,
-            client->id.c_str());
+            "] ",
+            client->id,
+            '\n');
         if (!state_.inCommandMode.load()) {
-            printf("RPC-Remote-Shell > ");
+            DEBUG_LOG("RPC-Remote-Shell > ");
         }
-        fflush(stdout);
     }
 
     return "{\"status\": \"success\", \"msg\": \"Authenticated\"}";
@@ -65,19 +66,21 @@ std::string RpcRequestRouter::HandleResult(
 
     if (IsForegroundClient(state_, client->id)) {
         if (!output.empty()) {
-            printf("\n%s", output.c_str());
+            DEBUG_LOG('\n', output);
         }
     } else {
-        printf("\n[来自客户端 [%d] %s 的后台命令反馈]: %s",
+        DEBUG_LOG(
+            "\n[来自客户端 [",
             client->sessionIndex,
-            client->id.c_str(),
-            command.c_str());
-        printf("\n[输出内容]:\n%s", output.c_str());
+            "] ",
+            client->id,
+            " 的后台命令反馈]: ",
+            command);
+        DEBUG_LOG("\n[输出内容]:\n", output);
         if (!state_.inCommandMode.load()) {
-            printf("RPC-Remote-Shell > ");
+            DEBUG_LOG("RPC-Remote-Shell > ");
         }
     }
-    fflush(stdout);
 
     client->MarkCommandCompleted();
     return "{\"status\": \"received\"}";

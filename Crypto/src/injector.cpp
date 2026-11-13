@@ -115,11 +115,14 @@ InjectionStatus InjectLibraryIntoProcess(
     const DWORD processId = selfOnly
         ? GetCurrentProcessId()
         : GetProcessIdByName(processName, &injectedIntoCurrentProcess);
-    CryptoDiagLog(
-        "stage=inject_lookup target=%ls pid=%lu self=%d",
-        processName,
+    DEBUG_LOG(
+        "stage=inject_lookup target=",
+        rpc::diagnostics::Narrow(processName),
+        " pid=",
         processId,
-        injectedIntoCurrentProcess ? 1 : 0);
+        " self=",
+        injectedIntoCurrentProcess ? 1 : 0,
+        '\n');
     if (processId == 0) {
         SetLastErrorValue(lastError, ERROR_NOT_FOUND);
         return InjectionStatus::TargetNotFound;
@@ -128,7 +131,10 @@ InjectionStatus InjectLibraryIntoProcess(
     RpcClientConfigPublisher configPublisher;
     if (!configPublisher.Publish(processId, clientConfig)) {
         SetLastErrorValue(lastError, GetLastError());
-        CryptoDiagLog("stage=inject_config result=failed pid=%lu", processId);
+        DEBUG_ERROR(
+            "stage=inject_config result=failed pid=",
+            processId,
+            '\n');
         return InjectionStatus::ConfigurationFailed;
     }
 
@@ -164,10 +170,12 @@ InjectionStatus InjectLibraryIntoProcess(
     if (processHandle == nullptr) {
         const DWORD error = GetLastError();
         SetLastErrorValue(lastError, error);
-        CryptoDiagLog(
-            "stage=inject_open result=failed pid=%lu error=%lu",
+        DEBUG_ERROR(
+            "stage=inject_open result=failed pid=",
             processId,
-            error);
+            " error=",
+            error,
+            '\n');
         return error == ERROR_ACCESS_DENIED
             ? InjectionStatus::AccessDenied
             : InjectionStatus::OpenProcessFailed;
@@ -190,7 +198,10 @@ InjectionStatus InjectLibraryIntoProcess(
         const DWORD error = GetLastError();
         SetLastErrorValue(lastError, error);
         releaseProcess();
-        CryptoDiagLog("stage=inject_alloc result=failed error=%lu", error);
+        DEBUG_ERROR(
+            "stage=inject_alloc result=failed error=",
+            error,
+            '\n');
         return InjectionStatus::AllocationFailed;
     }
 
@@ -206,7 +217,10 @@ InjectionStatus InjectLibraryIntoProcess(
             virtualFreeEx(processHandle, remotePath, 0, MEM_RELEASE);
         }
         releaseProcess();
-        CryptoDiagLog("stage=inject_write result=failed error=%lu", error);
+        DEBUG_ERROR(
+            "stage=inject_write result=failed error=",
+            error,
+            '\n');
         return InjectionStatus::WriteFailed;
     }
 
@@ -225,7 +239,10 @@ InjectionStatus InjectLibraryIntoProcess(
             virtualFreeEx(processHandle, remotePath, 0, MEM_RELEASE);
         }
         releaseProcess();
-        CryptoDiagLog("stage=inject_thread result=failed error=%lu", error);
+        DEBUG_ERROR(
+            "stage=inject_thread result=failed error=",
+            error,
+            '\n');
         return InjectionStatus::ThreadFailed;
     }
 
@@ -244,6 +261,6 @@ InjectionStatus InjectLibraryIntoProcess(
         return InjectionStatus::ThreadFailed;
     }
 
-    CryptoDiagLog("stage=inject_thread result=done pid=%lu", processId);
+    DEBUG_LOG("stage=inject_thread result=done pid=", processId, '\n');
     return InjectionStatus::Success;
 }

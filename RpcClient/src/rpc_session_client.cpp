@@ -1,11 +1,11 @@
 #include "pch.h"
 #include "rpc_session_client.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 
 #include <string>
 
+#include "diag_log.h"
 #include "message.h"
 #include "persistent_cmd.h"
 #include "transport_config.h"
@@ -116,12 +116,10 @@ bool RpcSessionClient::Authenticate() {
         IsSuccessResponse(responseJson);
 
     if (!authenticated) {
-        char buffer[512];
-        sprintf_s(
-            buffer,
-            "[AGENT] Auth failed; status=0x%08X",
-            status);
-        OutputDebugStringA(buffer);
+        DEBUG_OUTPUT(
+            "[AGENT] Auth failed; status=0x",
+            static_cast<unsigned int>(status),
+            '\n');
     }
 
     if (response != nullptr) {

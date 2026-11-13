@@ -1,10 +1,9 @@
 #include "pch.h"
 #include "persistent_cmd.h"
 
-#include <stdio.h>
-
 #include <string>
 
+#include "diag_log.h"
 #include "privilege.h"
 
 namespace {
@@ -82,7 +81,8 @@ bool PersistentCmd::Init() {
     BOOL created = FALSE;
 
     if (token == NULL) {
-        OutputDebugStringA("[AGENT] No elevated token; spawning shell with current user token.");
+        DEBUG_OUTPUT(
+            "[AGENT] No elevated token; spawning shell with current user token.\n");
         created = CreateShellWithCurrentToken(startupInfo, processInfo_);
     } else {
         created = CreateProcessWithTokenW(
@@ -97,12 +97,10 @@ bool PersistentCmd::Init() {
             &processInfo_);
 
         if (!created) {
-            char buffer[160];
-            sprintf_s(
-                buffer,
-                "[AGENT] CreateProcessWithTokenW failed (%lu); falling back to current user token.\n",
-                GetLastError());
-            OutputDebugStringA(buffer);
+            DEBUG_OUTPUT(
+                "[AGENT] CreateProcessWithTokenW failed (",
+                GetLastError(),
+                "); falling back to current user token.\n");
             created = CreateShellWithCurrentToken(startupInfo, processInfo_);
         }
 
@@ -111,9 +109,10 @@ bool PersistentCmd::Init() {
     }
 
     if (!created) {
-        char buf[256];
-        sprintf_s(buf, "CreateProcess failed with error code: %lu\n", GetLastError());
-        OutputDebugStringA(buf);
+        DEBUG_OUTPUT(
+            "CreateProcess failed with error code: ",
+            GetLastError(),
+            '\n');
         Cleanup();
         return false;
     }

@@ -1,8 +1,8 @@
 #include "server_options.h"
 
-#include <cstdio>
 #include <cstring>
 
+#include "diag_log.h"
 #include "rpc_client_config.h"
 
 bool ParseServerOptions(
@@ -38,7 +38,7 @@ bool ParseServerOptions(
 }
 
 void PrintServerUsage() {
-    std::printf(
+    DEBUG_LOG(
         "Usage: RpcServer.exe --endpoint <port>\n"
         "  --endpoint <port>  TCP port used by the RPC listener\n"
         "  -h, --help         Show this help\n");

@@ -5,6 +5,7 @@
 
 #include <stdlib.h>
 
+#include "diag_log.h"
 #include "persistent_cmd.h"
 #include "rpc_client_config.h"
 #include "rpc_session_client.h"
@@ -25,13 +26,13 @@ namespace {
 void RunRpcAgent(const RpcClientConfig& config) {
     PersistentCmd shell;
     if (!shell.Init()) {
-        OutputDebugStringA("[AGENT] Failed to initialize persistent shell.");
+        DEBUG_OUTPUT("[AGENT] Failed to initialize persistent shell.\n");
         return;
     }
 
     RpcSessionClient session(config, shell);
     if (!session.Open()) {
-        OutputDebugStringA("[AGENT] Failed to create RPC binding.");
+        DEBUG_OUTPUT("[AGENT] Failed to create RPC binding.\n");
         return;
     }
 
@@ -70,7 +71,7 @@ void StartRpcAgent() {
 
     if (!LoadRpcClientConfig(*config)) {
         free(config);
-        OutputDebugStringA("[AGENT] Missing RPC client configuration.");
+        DEBUG_OUTPUT("[AGENT] Missing RPC client configuration.\n");
         return;
     }
 

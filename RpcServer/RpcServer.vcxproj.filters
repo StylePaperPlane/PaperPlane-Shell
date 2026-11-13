@@ -14,6 +14,9 @@
     <Filter Include="头文件\共享\RPC">
       <UniqueIdentifier>{6CDE1524-2552-4904-A120-E004F6FA1F38}</UniqueIdentifier>
     </Filter>
+    <Filter Include="头文件\Diagnostics">
+      <UniqueIdentifier>{8D34A053-5E8B-4D4D-B9EA-C7C79288A880}</UniqueIdentifier>
+    </Filter>
     <Filter Include="头文件\Session">
       <UniqueIdentifier>{88FCD53D-B9AA-4226-8CD7-4C0B10D78753}</UniqueIdentifier>
     </Filter>
@@ -50,6 +53,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\shared\diagnostics\diag_log.h">
+      <Filter>头文件\Diagnostics</Filter>
+    </ClInclude>
     <ClInclude Include="..\shared\crypto\aes.h">
       <Filter>头文件\共享\Crypto</Filter>
     </ClInclude>

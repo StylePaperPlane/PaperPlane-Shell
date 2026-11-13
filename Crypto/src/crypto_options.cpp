@@ -1,8 +1,8 @@
 #include "crypto_options.h"
 
-#include <cstdio>
 #include <cstring>
 
+#include "diag_log.h"
 #include "rpc_client_config.h"
 
 namespace {
@@ -85,7 +85,7 @@ bool ParseCryptoOptions(
 }
 
 void PrintCryptoUsage() {
-    std::printf(
+    DEBUG_LOG(
         "Usage: Crypto.exe --server <address> --endpoint <port> [options]\n"
         "  --server <address>       RPC server IP address or host name\n"
         "  --endpoint <port>        RPC server TCP port\n"

@@ -5,6 +5,7 @@
 #include <regex>
 #include <string>
 
+#include "..\shared\diagnostics\diag_log.h"
 #include "..\shared\rpc\transport_crypto.h"
 
 static std::string ReadAllText(const char* path) {
@@ -24,14 +25,14 @@ int main() {
     for (; it != end; ++it) {
         ++index;
         std::string plain;
-        std::cout << "---- Message " << index << " ----\n";
+        DEBUG_LOG("---- Message ", index, " ----\n");
         if (transportcrypto::DecryptJsonEnvelope(it->str(), plain)) {
-            std::cout << plain << "\n";
+            DEBUG_LOG(plain, '\n');
         }
         else {
-            std::cout << "[decrypt failed]\n";
+            DEBUG_ERROR("[decrypt failed]\n");
         }
-        std::cout << "\n";
+        DEBUG_LOG('\n');
     }
 
     return 0;

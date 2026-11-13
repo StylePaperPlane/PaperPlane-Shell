@@ -13,14 +13,14 @@
 #include <vector>
 
 #include "client_registry.h"
+#include "diag_log.h"
 #include "transport_config.h"
 
 namespace {
 
 void PrintPrompt(const ServerState& state) {
     if (!state.inCommandMode.load()) {
-        printf("\nRPC-Remote-Shell > ");
-        fflush(stdout);
+        DEBUG_LOG("\nRPC-Remote-Shell > ");
     }
 }
 
@@ -32,10 +32,14 @@ void WatchdogLoop(ServerState* state) {
             RemoveTimedOutClients(*state, now, rpcconfig::kClientTimeoutMs);
 
         for (const auto& client : removedClients) {
-            printf("\n[WARNING] 客户端 [%d] %s 断开连接 (超时>%llums)\n",
+            DEBUG_ERROR(
+                "\n[WARNING] 客户端 [",
                 client->sessionIndex,
-                client->id.c_str(),
-                rpcconfig::kClientTimeoutMs);
+                "] ",
+                client->id,
+                " 断开连接 (超时>",
+                rpcconfig::kClientTimeoutMs,
+                "ms)\n");
         }
 
         if (!removedClients.empty()) {
@@ -46,15 +50,20 @@ void WatchdogLoop(ServerState* state) {
 
 void PrintClientList(ServerState& state) {
     const std::vector<std::shared_ptr<ClientState>> clients = SnapshotClients(state);
-    printf("\n--- 当前连接的客户端 ---\n");
+    DEBUG_LOG("\n--- 当前连接的客户端 ---\n");
     if (clients.empty()) {
-        printf("无连接\n");
+        DEBUG_LOG("无连接\n");
     } else {
         for (const auto& client : clients) {
-            printf("[%d] ID: %s\n", client->sessionIndex, client->id.c_str());
+            DEBUG_LOG(
+                '[',
+                client->sessionIndex,
+                "] ID: ",
+                client->id,
+                '\n');
         }
     }
-    printf("------------------------\n");
+    DEBUG_LOG("------------------------\n");
 }
 
 std::shared_ptr<ClientState> ResolveClient(ServerState& state, const std::string& target) {
@@ -95,7 +104,10 @@ void HandleOuterCommand(ServerState& state, const std::string& command) {
 
         const std::shared_ptr<ClientState> client = ResolveClient(state, target);
         if (client == nullptr) {
-            printf("[SERVER] 未找到客户端 ID 或序号: %s\n", target.c_str());
+            DEBUG_ERROR(
+                "[SERVER] 未找到客户端 ID 或序号: ",
+                target,
+                '\n');
             return;
         }
 
@@ -103,7 +115,11 @@ void HandleOuterCommand(ServerState& state, const std::string& command) {
         return;
     }
 
-    printf("[SERVER] 可用指令:\n  list          - 列出所有客户端\n  cmd <id/序号> - 切换到指定客户端\n  exit          - 退出\n");
+    DEBUG_LOG(
+        "[SERVER] 可用指令:\n"
+        "  list          - 列出所有客户端\n"
+        "  cmd <id/序号> - 切换到指定客户端\n"
+        "  exit          - 退出\n");
 }
 
 void HandleInnerCommand(ServerState& state, std::string command) {
@@ -119,21 +135,20 @@ void HandleInnerCommand(ServerState& state, std::string command) {
     const std::string activeClientId = GetActiveClientId(state);
     const std::shared_ptr<ClientState> client = FindClientById(state, activeClientId);
     if (client == nullptr) {
-        printf("\n[WARNING] 客户端已断开。\n");
+        DEBUG_ERROR("\n[WARNING] 客户端已断开。\n");
         ExitCommandMode(state);
         return;
     }
 
     client->EnqueueCommand(command);
     if (!client->WaitForCommandCompletion()) {
-        printf("\n[WARNING] 客户端执行期间已断开。\n");
+        DEBUG_ERROR("\n[WARNING] 客户端执行期间已断开。\n");
         ExitCommandMode(state);
     }
 }
 
 void CommandInputLoop(ServerState* state) {
-    printf("[SERVER] 等待客户端连接...\n");
-    fflush(stdout);
+    DEBUG_LOG("[SERVER] 等待客户端连接...\n");
 
     while (true) {
         char buffer[256] = {};

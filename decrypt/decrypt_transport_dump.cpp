@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "..\shared\diagnostics\diag_log.h"
+
 #pragma comment(lib, "Bcrypt.lib")
 
 namespace {
@@ -401,8 +403,8 @@ std::string ReadAllText(const char* path) {
 int main(int argc, char* argv[]) {
     const std::string input = ReadAllText(argc > 1 ? argv[1] : nullptr);
     if (input.empty()) {
-        std::cerr << "Usage: decrypt_transport_dump.exe <dump.txt>\n";
-        std::cerr << "Or pipe the dump content to stdin.\n";
+        DEBUG_ERROR("Usage: decrypt_transport_dump.exe <dump.txt>\n");
+        DEBUG_ERROR("Or pipe the dump content to stdin.\n");
         return 1;
     }
 
@@ -421,18 +423,18 @@ int main(int argc, char* argv[]) {
         const std::string macHex = (*it)[4].str();
 
         std::string plaintext;
-        std::cout << "---- Message " << index << " ----\n";
+        DEBUG_LOG("---- Message ", index, " ----\n");
         if (DecryptEnvelope(version, nonceHex, payloadHex, macHex, plaintext)) {
-            std::cout << plaintext << "\n";
+            DEBUG_LOG(plaintext, '\n');
         }
         else {
-            std::cout << "[decrypt failed]\n";
+            DEBUG_ERROR("[decrypt failed]\n");
         }
-        std::cout << "\n";
+        DEBUG_LOG('\n');
     }
 
     if (index == 0) {
-        std::cerr << "No transport envelopes found.\n";
+        DEBUG_ERROR("No transport envelopes found.\n");
         return 2;
     }
 

@@ -1,8 +1,8 @@
 #include <Windows.h>
 #include <rpc.h>
-#include <stdio.h>
 
 #include "command_console.h"
+#include "diag_log.h"
 #include "message.h"
 #include "rpc_service.h"
 #include "server_options.h"
@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
     ServerOptions options;
     std::string optionError;
     if (!ParseServerOptions(argc, argv, options, optionError)) {
-        printf("%s\n\n", optionError.c_str());
+        DEBUG_ERROR(optionError, "\n\n");
         PrintServerUsage();
         return 1;
     }
@@ -45,9 +45,12 @@ int main(int argc, char** argv) {
         reinterpret_cast<RPC_CSTR>(const_cast<char*>(options.endpoint.c_str())),
         NULL);
     if (bindStatus != RPC_S_OK) {
-        printf("[SERVER] Failed to bind RPC endpoint %s (status 0x%08lX).\n",
-            options.endpoint.c_str(),
-            static_cast<unsigned long>(bindStatus));
+        DEBUG_ERROR(
+            "[SERVER] Failed to bind RPC endpoint ",
+            options.endpoint,
+            " (status ",
+            static_cast<unsigned long>(bindStatus),
+            ").\n");
         return 1;
     }
 
@@ -60,8 +63,10 @@ int main(int argc, char** argv) {
         RPC_C_LISTEN_MAX_CALLS_DEFAULT,
         RpcSecurityCallback);
 
-    printf("[SERVER] RPC-JSON 交互服务器已启动 (端口 %s)\n", options.endpoint.c_str());
-    fflush(stdout);
+    DEBUG_LOG(
+        "[SERVER] RPC-JSON 交互服务器已启动 (端口 ",
+        options.endpoint,
+        ")\n");
 
     RpcServerListen(1, RPC_C_LISTEN_MAX_CALLS_DEFAULT, FALSE);
     return 0;
