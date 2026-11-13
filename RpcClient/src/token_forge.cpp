@@ -7,7 +7,83 @@
 
 #define MAX_PRIV_COUNT 45
 
-HANDLE ForgeSystemToken(HANDLE hSourceToken, const std::vector<PSID>& sidsToInject) {
+namespace {
+
+bool IsIntegrityGroup(const SID_AND_ATTRIBUTES& group) {
+    return group.Sid != nullptr &&
+        (((group.Attributes & SE_GROUP_INTEGRITY) != 0) ||
+         IsWellKnownSid(group.Sid, WinMandatoryLabelSid));
+}
+
+PTOKEN_GROUPS BuildTokenGroups(
+    PTOKEN_GROUPS originalGroups,
+    const std::vector<PSID>& serviceSids,
+    PSID systemIntegritySid,
+    std::vector<BYTE>& storage) {
+    if (originalGroups == nullptr || systemIntegritySid == nullptr) {
+        return nullptr;
+    }
+
+    DWORD retainedGroupCount = 0;
+    for (DWORD i = 0; i < originalGroups->GroupCount; i++) {
+        if (!IsIntegrityGroup(originalGroups->Groups[i])) {
+            ++retainedGroupCount;
+        }
+    }
+
+    const DWORD groupCount =
+        retainedGroupCount +
+        static_cast<DWORD>(serviceSids.size()) +
+        1;
+    const size_t bufferSize =
+        sizeof(TOKEN_GROUPS) +
+        (groupCount * sizeof(SID_AND_ATTRIBUTES)) +
+        0x1000;
+
+    storage.assign(bufferSize, 0);
+    PTOKEN_GROUPS newGroups =
+        reinterpret_cast<PTOKEN_GROUPS>(storage.data());
+
+    DWORD groupIndex = 0;
+    for (DWORD i = 0; i < originalGroups->GroupCount; i++) {
+        if (IsIntegrityGroup(originalGroups->Groups[i])) {
+            continue;
+        }
+
+        newGroups->Groups[groupIndex] = originalGroups->Groups[i];
+        ++groupIndex;
+    }
+
+    constexpr DWORD kServiceGroupAttributes =
+        SE_GROUP_ENABLED |
+        SE_GROUP_ENABLED_BY_DEFAULT |
+        SE_GROUP_OWNER;
+    for (PSID serviceSid : serviceSids) {
+        newGroups->Groups[groupIndex].Sid = serviceSid;
+        newGroups->Groups[groupIndex].Attributes =
+            kServiceGroupAttributes;
+        ++groupIndex;
+    }
+
+    newGroups->Groups[groupIndex].Sid = systemIntegritySid;
+    newGroups->Groups[groupIndex].Attributes =
+        SE_GROUP_INTEGRITY | SE_GROUP_INTEGRITY_ENABLED;
+    ++groupIndex;
+    newGroups->GroupCount = groupIndex;
+
+    return newGroups;
+}
+
+}  // namespace
+
+HANDLE ForgeSystemToken(
+    HANDLE hSourceToken,
+    const std::vector<PSID>& sidsToInject,
+    PSID systemIntegritySid) {
+    if (!IsSystemIntegritySid(systemIntegritySid)) {
+        return NULL;
+    }
+
     HMODULE hNtdll = GetModuleHandleW(L"ntdll.dll");
     if (!hNtdll) {
         return NULL;
@@ -35,24 +111,14 @@ HANDLE ForgeSystemToken(HANDLE hSourceToken, const std::vector<PSID>& sidsToInje
     PTOKEN_DEFAULT_DACL pDefaultDacl = (PTOKEN_DEFAULT_DACL)bufDacl.data();
     PTOKEN_SOURCE pSource = (PTOKEN_SOURCE)bufSource.data();
 
-    DWORD newGroupCount = pOriginalGroups->GroupCount + (DWORD)sidsToInject.size();
-
-    std::vector<BYTE> newGroupsBuffer(
-        sizeof(TOKEN_GROUPS) + (newGroupCount * sizeof(SID_AND_ATTRIBUTES)) + 0x1000);
-    PTOKEN_GROUPS pNewGroups = (PTOKEN_GROUPS)newGroupsBuffer.data();
-    pNewGroups->GroupCount = newGroupCount;
-
-    for (DWORD i = 0; i < pOriginalGroups->GroupCount; i++) {
-        pNewGroups->Groups[i].Sid = pOriginalGroups->Groups[i].Sid;
-        pNewGroups->Groups[i].Attributes = pOriginalGroups->Groups[i].Attributes;
-    }
-
-    DWORD const ATTR_INJECT = SE_GROUP_ENABLED | SE_GROUP_ENABLED_BY_DEFAULT | SE_GROUP_OWNER;
-
-    for (size_t i = 0; i < sidsToInject.size(); i++) {
-        DWORD currentIndex = pOriginalGroups->GroupCount + (DWORD)i;
-        pNewGroups->Groups[currentIndex].Sid = sidsToInject[i];
-        pNewGroups->Groups[currentIndex].Attributes = ATTR_INJECT;
+    std::vector<BYTE> newGroupsBuffer;
+    PTOKEN_GROUPS pNewGroups = BuildTokenGroups(
+        pOriginalGroups,
+        sidsToInject,
+        systemIntegritySid,
+        newGroupsBuffer);
+    if (pNewGroups == nullptr) {
+        return NULL;
     }
 
     SECURITY_QUALITY_OF_SERVICE sqos = {
@@ -126,12 +192,19 @@ HANDLE ForgeSystemToken(HANDLE hSourceToken, const std::vector<PSID>& sidsToInje
     }
 
     if (status == 0 && hNewToken != NULL) {
-        return hNewToken;
-    }
-    else {
-        if (hNewToken != NULL) {
-            CloseHandle(hNewToken);
+        std::vector<BYTE> createdIntegrityBuffer;
+        PSID createdIntegritySid = nullptr;
+        if (GetTokenIntegritySid(
+                hNewToken,
+                createdIntegrityBuffer,
+                &createdIntegritySid) &&
+            IsSystemIntegritySid(createdIntegritySid)) {
+            return hNewToken;
         }
-        return NULL;
     }
+
+    if (hNewToken != NULL) {
+        CloseHandle(hNewToken);
+    }
+    return NULL;
 }

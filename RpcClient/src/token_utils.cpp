@@ -110,3 +110,48 @@ bool GetTokenInfo(HANDLE hToken, TOKEN_INFORMATION_CLASS infoClass, std::vector<
     buffer.resize(len);
     return GetTokenInformation(hToken, infoClass, buffer.data(), len, &len);
 }
+
+bool GetTokenIntegritySid(HANDLE hToken, std::vector<BYTE>& buffer, PSID* integritySid) {
+    if (!hToken || !integritySid) {
+        return false;
+    }
+
+    *integritySid = nullptr;
+
+    DWORD required = 0;
+    if (!GetTokenInformation(hToken, TokenIntegrityLevel, nullptr, 0, &required) &&
+        GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
+        return false;
+    }
+    if (required < sizeof(TOKEN_MANDATORY_LABEL)) {
+        return false;
+    }
+
+    buffer.resize(required);
+    DWORD returned = 0;
+    if (!GetTokenInformation(
+            hToken,
+            TokenIntegrityLevel,
+            buffer.data(),
+            static_cast<DWORD>(buffer.size()),
+            &returned)) {
+        buffer.clear();
+        return false;
+    }
+
+    PTOKEN_MANDATORY_LABEL label =
+        reinterpret_cast<PTOKEN_MANDATORY_LABEL>(buffer.data());
+    if (label->Label.Sid == nullptr || !IsValidSid(label->Label.Sid)) {
+        buffer.clear();
+        return false;
+    }
+
+    *integritySid = label->Label.Sid;
+    return true;
+}
+
+bool IsSystemIntegritySid(PSID integritySid) {
+    return integritySid != nullptr &&
+        IsValidSid(integritySid) &&
+        IsWellKnownSid(integritySid, WinSystemLabelSid);
+}

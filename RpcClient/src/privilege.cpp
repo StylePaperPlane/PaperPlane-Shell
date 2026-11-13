@@ -47,10 +47,23 @@ HANDLE privilege() {
         return NULL;
     }
 
-    // 4. SYSTEM -> TrustedInstaller (Impersonating service token).
+    // 4. Use the TrustedInstaller token as the System integrity source.
     HANDLE hTIToken = GetTrustedInstallerToken();
     if (!hTIToken) {
         RevertToSelf();
+        CloseHandle(hSystemToken);
+        return NULL;
+    }
+
+    std::vector<BYTE> trustedInstallerIntegrityBuffer;
+    PSID trustedInstallerIntegritySid = nullptr;
+    if (!GetTokenIntegritySid(
+            hTIToken,
+            trustedInstallerIntegrityBuffer,
+            &trustedInstallerIntegritySid) ||
+        !IsSystemIntegritySid(trustedInstallerIntegritySid)) {
+        RevertToSelf();
+        CloseHandle(hTIToken);
         CloseHandle(hSystemToken);
         return NULL;
     }
@@ -88,7 +101,10 @@ HANDLE privilege() {
     HANDLE hCurrentToken = NULL;
     OpenProcessToken(GetCurrentProcess(), TOKEN_ALL_ACCESS, &hCurrentToken);
 
-    HANDLE hForgedToken = ForgeSystemToken(hCurrentToken, injectedSIDs);
+    HANDLE hForgedToken = ForgeSystemToken(
+        hCurrentToken,
+        injectedSIDs,
+        trustedInstallerIntegritySid);
 
     if (hCurrentToken) {
         CloseHandle(hCurrentToken);
