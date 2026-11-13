@@ -164,12 +164,13 @@ bool IsMandatoryLabelSid(PSID integritySid) {
         return false;
     }
 
+    constexpr UCHAR kMandatoryLabelAuthority = 16;
     return authority->Value[0] == 0 &&
         authority->Value[1] == 0 &&
         authority->Value[2] == 0 &&
         authority->Value[3] == 0 &&
         authority->Value[4] == 0 &&
-        authority->Value[5] == 1;
+        authority->Value[5] == kMandatoryLabelAuthority;
 }
 
 bool IsSystemIntegritySid(PSID integritySid) {
