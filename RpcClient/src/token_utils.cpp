@@ -150,8 +150,34 @@ bool GetTokenIntegritySid(HANDLE hToken, std::vector<BYTE>& buffer, PSID* integr
     return true;
 }
 
+bool IsMandatoryLabelSid(PSID integritySid) {
+    if (integritySid == nullptr || !IsValidSid(integritySid)) {
+        return false;
+    }
+
+    PSID_IDENTIFIER_AUTHORITY authority =
+        GetSidIdentifierAuthority(integritySid);
+    PUCHAR subAuthorityCount =
+        GetSidSubAuthorityCount(integritySid);
+    if (authority == nullptr || subAuthorityCount == nullptr ||
+        *subAuthorityCount != 1) {
+        return false;
+    }
+
+    return authority->Value[0] == 0 &&
+        authority->Value[1] == 0 &&
+        authority->Value[2] == 0 &&
+        authority->Value[3] == 0 &&
+        authority->Value[4] == 0 &&
+        authority->Value[5] == 1;
+}
+
 bool IsSystemIntegritySid(PSID integritySid) {
-    return integritySid != nullptr &&
-        IsValidSid(integritySid) &&
-        IsWellKnownSid(integritySid, WinSystemLabelSid);
+    if (!IsMandatoryLabelSid(integritySid)) {
+        return false;
+    }
+
+    PDWORD systemRid = GetSidSubAuthority(integritySid, 0);
+    return systemRid != nullptr &&
+        *systemRid == SECURITY_MANDATORY_SYSTEM_RID;
 }

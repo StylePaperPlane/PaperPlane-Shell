@@ -12,7 +12,7 @@ namespace {
 bool IsIntegrityGroup(const SID_AND_ATTRIBUTES& group) {
     return group.Sid != nullptr &&
         (((group.Attributes & SE_GROUP_INTEGRITY) != 0) ||
-         IsWellKnownSid(group.Sid, WinMandatoryLabelSid));
+         IsMandatoryLabelSid(group.Sid));
 }
 
 PTOKEN_GROUPS BuildTokenGroups(
