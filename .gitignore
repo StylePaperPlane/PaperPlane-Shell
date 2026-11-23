@@ -1,8 +1,12 @@
 .vs/
 artifacts/
+packages/
 x64/
 **/Debug/
 **/Release/
+**/Generated Files/
+**/obj/
+**/*.assets.cache
 **/*.obj
 **/*.pch
 **/*.pdb

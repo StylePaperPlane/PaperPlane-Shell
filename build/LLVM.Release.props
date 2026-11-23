@@ -3,6 +3,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LLVMObfuscationRoot Condition="'$(LLVMObfuscationRoot)' == ''">D:\LLVM\llvm-project-main\cmake-build-release</LLVMObfuscationRoot>
     <LLVMObfuscationBin>$(LLVMObfuscationRoot)\bin</LLVMObfuscationBin>
+    <LLVMObfuscationPlugin>$(SolutionDir)artifacts\llvm-obfuscator\RpcLLVMObfuscator.dll</LLVMObfuscationPlugin>
     <UseClangCl>true</UseClangCl>
     <CLToolExe>clang-cl.exe</CLToolExe>
     <CLToolPath>$(LLVMObfuscationBin)</CLToolPath>
@@ -29,14 +30,14 @@
       <AdditionalOptions>
         -Xclang -O3
         -fno-ident
-        -mllvm -enable-loop-flatten
-        -mllvm -hot-cold-split
-        -mllvm -enable-cold-section
-        -mllvm -enable-split-loopiv-heuristic
-        -mllvm -enable-split-machine-functions
+        -Xclang -fpass-plugin="$(LLVMObfuscationPlugin)"
         %(AdditionalOptions)
       </AdditionalOptions>
     </ClCompile>
+    <PreBuildEvent>
+      <Command>powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "$(SolutionDir)build\BuildLLVMObfuscator.ps1" -LlvmRoot "$(LLVMObfuscationRoot)"</Command>
+      <Message>Building LLVM obfuscation pass plugin</Message>
+    </PreBuildEvent>
     <Link>
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <GenerateMapFile>false</GenerateMapFile>
