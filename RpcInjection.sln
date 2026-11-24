@@ -3,11 +3,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.13.35931.197 d17.13
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RpcServer", "RpcServer\RpcServer.vcxproj", "{0F88C603-B711-4FFB-8193-33430A380932}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RpcConsoleServer", "RpcConsoleServer\RpcConsoleServer.vcxproj", "{0F88C603-B711-4FFB-8193-33430A380932}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RpcServerCore", "RpcServerCore\RpcServerCore.vcxproj", "{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}"
-EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RpcServerCoreLib", "RpcServerCoreLib\RpcServerCoreLib.vcxproj", "{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RpcClient", "RpcClient\RpcClient.vcxproj", "{CB473C09-6A0B-4229-A0CA-E62833C6C818}"
 EndProject
@@ -51,14 +49,6 @@ Global
 		{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}.Release|x64.Build.0 = Release|x64
 		{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}.Release|x86.ActiveCfg = Release|Win32
 		{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}.Release|x86.Build.0 = Release|Win32
-		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Debug|x64.ActiveCfg = Debug|x64
-		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Debug|x64.Build.0 = Debug|x64
-		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Debug|x86.ActiveCfg = Debug|Win32
-		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Debug|x86.Build.0 = Debug|Win32
-		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Release|x64.ActiveCfg = Release|x64
-		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Release|x64.Build.0 = Release|x64
-		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Release|x86.ActiveCfg = Release|Win32
-		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Release|x86.Build.0 = Release|Win32
 		{CB473C09-6A0B-4229-A0CA-E62833C6C818}.Debug|x64.ActiveCfg = Debug|x64
 		{CB473C09-6A0B-4229-A0CA-E62833C6C818}.Debug|x64.Build.0 = Debug|x64
 		{CB473C09-6A0B-4229-A0CA-E62833C6C818}.Debug|x86.ActiveCfg = Debug|Win32

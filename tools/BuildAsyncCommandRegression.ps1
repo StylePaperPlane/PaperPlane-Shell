@@ -40,19 +40,19 @@ if errorlevel 1 exit /b 1
 set "repo=%RPC_ASYNC_TEST_REPO%"
 cl /nologo /std:c++20 /EHsc /utf-8 /MT ^
     /I"%repo%\RpcClient\include" ^
-    /I"%repo%\RpcServer\include" ^
+    /I"%repo%\RpcConsoleServer\include" ^
     /I"%repo%\shared\control" ^
     /I"%repo%\shared\ipc\include" ^
-    /I"%repo%\RpcServerCoreLib\include" ^
+    /I"%repo%\RpcServerCore\core\include" ^
     /I"%repo%\shared\rpc" ^
     /I"%repo%\shared\diagnostics" ^
     "%repo%\RpcClient\tests\async_command_regression.cpp" ^
     "%repo%\RpcClient\src\command_task.cpp" ^
     "%repo%\RpcClient\src\shell_protocol.cpp" ^
     "%repo%\RpcClient\src\shell_stream_decoder.cpp" ^
-    "%repo%\RpcServerCoreLib\src\command_registry.cpp" ^
-    "%repo%\RpcServer\src\console_command.cpp" ^
-    "%repo%\RpcServer\src\console_renderer.cpp" ^
+    "%repo%\RpcServerCore\core\src\command_registry.cpp" ^
+    "%repo%\RpcConsoleServer\src\console_command.cpp" ^
+    "%repo%\RpcConsoleServer\src\console_renderer.cpp" ^
     "%repo%\shared\rpc\async_command_protocol.cpp" ^
     "%repo%\shared\rpc\transport_crypto.cpp" ^
     "%repo%\shared\crypto\aes_cbc.cpp" ^

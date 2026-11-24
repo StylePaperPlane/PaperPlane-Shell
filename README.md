@@ -5,12 +5,11 @@
 - `shared/crypto` (`SharedCrypto`): independent static library for AES primitives.
 - `shared/rpc` (`SharedRpc`): transport configuration, RPC client configuration, configuration hand-off, the MIDL contract, and the asynchronous command protocol.
 - `RpcClient`: compiles the generated client stub (`message_c.c`) directly into the injected DLL.
-- `RpcServerCoreLib`: compiles the generated server stub (`message_s.c`) into the reusable Core static library.
+- `RpcServerCore`: compiles the Core implementation (`core/`) and `Core.exe` composition root (`app/`) in one application project, including the generated server stub (`message_s.c`).
 - `RpcClient`: injected RPC agent. It reads connection settings from the injector and owns the privileged persistent shell, asynchronous output pump, ACK replay, and input queue.
 - `shared/control`: the single definition of the public control and event contracts; Core-local copies have been removed.
 - `shared/ipc` (`ServerIpc`): Named Pipe client/server adapters, framing, and event delivery. Included in the solution for all configurations.
-- `RpcServerCore`: `Core.exe` composition root containing process options, console lifetime, and the local IPC server adapter.
-- `RpcServer`: `Host.exe` console frontend; connects through `ServerIpc` without linking the Core implementation.
+- `RpcConsoleServer`: `Host.exe` console frontend; connects through `ServerIpc` without linking the Core implementation.
 - `Crypto`: loader/elevation entry point, API resolution, and process injection.
 - `third_party/uac`: UAC reference implementation and AppInfo RPC stubs.
 - `decrypt`: diagnostic/decryption utilities.
@@ -128,8 +127,6 @@ artifacts/lib/<platform>/<configuration>/shared/
     SharedRpc.lib
     ServerIpc.lib
 
-artifacts/lib/<platform>/<configuration>/server/
-    RpcServerCoreLib.lib
 ```
 
 `Release|x64` uses the custom LLVM toolchain at

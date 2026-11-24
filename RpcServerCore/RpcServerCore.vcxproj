@@ -22,7 +22,7 @@
     <VCProjectVersion>17.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
     <ProjectGuid>{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}</ProjectGuid>
-    <RootNamespace>RpcServerCoreApp</RootNamespace>
+    <RootNamespace>RpcServerCore</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -68,7 +68,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(ProjectDir)..\shared\control;$(ProjectDir)..\shared\ipc\include;$(ProjectDir)..\RpcServerCoreLib\include;$(ProjectDir)..\shared\rpc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\shared\control;$(ProjectDir)..\shared\ipc\include;$(ProjectDir)core\include;$(ProjectDir)..\shared\rpc;$(ProjectDir)..\shared\crypto;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -88,12 +88,32 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="..\shared\rpc\message_s.c" Condition="'$(Platform)'=='x64'" />
+    <ClCompile Include="app\main.cpp" />
+    <ClCompile Include="core\src\client_directory.cpp" />
+    <ClCompile Include="core\src\command_registry.cpp" />
+    <ClCompile Include="core\src\rpc_request_router.cpp" />
+    <ClCompile Include="core\src\rpc_server_core.cpp" />
+    <ClCompile Include="core\src\rpc_service.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\RpcServerCoreLib\RpcServerCoreLib.vcxproj">
-      <Project>{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}</Project>
-    </ProjectReference>
+    <ClInclude Include="..\shared\control\server_control.h" />
+    <ClInclude Include="..\shared\control\server_event_sink.h" />
+    <ClInclude Include="..\shared\rpc\async_command_protocol.h" />
+    <ClInclude Include="..\shared\rpc\async_command_types.h" />
+    <ClInclude Include="..\shared\rpc\message.h" />
+    <ClInclude Include="..\shared\rpc\transport_config.h" />
+    <ClInclude Include="..\shared\rpc\transport_crypto.h" />
+    <ClInclude Include="..\shared\rpc\wire_json.h" />
+    <ClInclude Include="core\include\client_directory.h" />
+    <ClInclude Include="core\include\client_state.h" />
+    <ClInclude Include="core\include\command_registry.h" />
+    <ClInclude Include="core\include\rpc_request_router.h" />
+    <ClInclude Include="core\include\rpc_server_core.h" />
+    <ClInclude Include="core\include\rpc_service.h" />
+    <ClInclude Include="core\include\server_state.h" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\shared\crypto\SharedCrypto.vcxproj">
       <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA001}</Project>
     </ProjectReference>
@@ -105,6 +125,18 @@
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(ProjectDir)..\build\LLVM.Release.props" Condition="Exists('$(ProjectDir)..\build\LLVM.Release.props')" />
+  <ItemGroup Condition="'$(Platform)'=='Win32'">
+    <Midl Include="..\shared\rpc\message.idl">
+      <TargetEnvironment>Win32</TargetEnvironment>
+      <OutputDirectory>$(IntDir)</OutputDirectory>
+      <HeaderFileName>$(IntDir)message.h</HeaderFileName>
+      <ClientStubFile>$(IntDir)message_c.c</ClientStubFile>
+      <ServerStubFile>$(IntDir)message_s.c</ServerStubFile>
+      <GenerateClientFiles>None</GenerateClientFiles>
+      <GenerateServerFiles>Stub</GenerateServerFiles>
+    </Midl>
+    <ClCompile Include="$(IntDir)message_s.c" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />
 </Project>

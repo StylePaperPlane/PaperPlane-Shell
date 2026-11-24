@@ -21,32 +21,32 @@
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
-    <ProjectGuid>{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}</ProjectGuid>
-    <RootNamespace>RpcServerCoreLib</RootNamespace>
+    <ProjectGuid>{0F88C603-B711-4FFB-8193-33430A380932}</ProjectGuid>
+    <RootNamespace>RpcConsoleServer</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
-    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
-    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
-    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
-    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
@@ -57,9 +57,9 @@
   <ImportGroup Label="Shared" />
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
-    <OutDir>$(RpcInjectionRoot)artifacts\lib\$(Platform)\$(Configuration)\server\</OutDir>
+    <OutDir>$(RpcInjectionRoot)artifacts\bin\$(Platform)\$(Configuration)\server\</OutDir>
     <IntDir>$(RpcInjectionRoot)artifacts\obj\$(Platform)\$(Configuration)\server\$(ProjectName)\</IntDir>
-    <TargetName>RpcServerCoreLib</TargetName>
+    <TargetName>Host</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -68,67 +68,56 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(ProjectDir)..\shared\control;$(ProjectDir)include;$(ProjectDir)..\shared\rpc;$(ProjectDir)..\shared\crypto;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\shared\control;$(ProjectDir)..\shared\ipc\include;$(ProjectDir)include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <Link>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
     <ClCompile>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
-      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\shared\rpc\message_s.c" Condition="'$(Platform)'=='x64'" />
-    <ClCompile Include="src\client_directory.cpp" />
-    <ClCompile Include="src\command_registry.cpp" />
-    <ClCompile Include="src\rpc_request_router.cpp" />
-    <ClCompile Include="src\rpc_server_core.cpp" />
-    <ClCompile Include="src\rpc_service.cpp" />
+    <ClCompile Include="src\console_command.cpp" />
+    <ClCompile Include="src\console_host.cpp" />
+    <ClCompile Include="src\console_renderer.cpp" />
+    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\server_options.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\shared\control\server_control.h" />
-    <ClInclude Include="..\shared\control\server_event_sink.h" />
-    <ClInclude Include="..\shared\rpc\async_command_protocol.h" />
+    <ClInclude Include="..\shared\diagnostics\console_output.h" />
     <ClInclude Include="..\shared\rpc\async_command_types.h" />
-    <ClInclude Include="..\shared\rpc\message.h" />
-    <ClInclude Include="..\shared\rpc\transport_config.h" />
-    <ClInclude Include="..\shared\rpc\transport_crypto.h" />
-    <ClInclude Include="..\shared\rpc\wire_json.h" />
-    <ClInclude Include="include\client_directory.h" />
-    <ClInclude Include="include\client_state.h" />
-    <ClInclude Include="include\command_registry.h" />
-    <ClInclude Include="include\rpc_request_router.h" />
-    <ClInclude Include="include\rpc_server_core.h" />
-    <ClInclude Include="include\rpc_service.h" />
-    <ClInclude Include="include\server_state.h" />
+    <ClInclude Include="include\console_command.h" />
+    <ClInclude Include="include\console_host.h" />
+    <ClInclude Include="include\console_renderer.h" />
+    <ClInclude Include="include\server_options.h" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\shared\crypto\SharedCrypto.vcxproj">
-      <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA001}</Project>
-    </ProjectReference>
-    <ProjectReference Include="..\shared\rpc\SharedRpc.vcxproj">
-      <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}</Project>
+    <ProjectReference Include="..\shared\ipc\ServerIpc.vcxproj">
+      <Project>{48D918D3-5A0D-4224-9E5C-65168638F7AE}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(ProjectDir)..\build\LLVM.Release.props" Condition="Exists('$(ProjectDir)..\build\LLVM.Release.props')" />
-  <ItemGroup Condition="'$(Platform)'=='Win32'">
-    <Midl Include="..\shared\rpc\message.idl">
-      <TargetEnvironment>Win32</TargetEnvironment>
-      <OutputDirectory>$(IntDir)</OutputDirectory>
-      <HeaderFileName>$(IntDir)message.h</HeaderFileName>
-      <ClientStubFile>$(IntDir)message_c.c</ClientStubFile>
-      <ServerStubFile>$(IntDir)message_s.c</ServerStubFile>
-      <GenerateClientFiles>None</GenerateClientFiles>
-      <GenerateServerFiles>Stub</GenerateServerFiles>
-    </Midl>
-    <ClCompile Include="$(IntDir)message_s.c" />
-  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />
 </Project>
