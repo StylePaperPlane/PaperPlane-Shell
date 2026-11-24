@@ -3,11 +3,14 @@
 
 #include <stdlib.h>
 
+#include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
+#include "async_command_protocol.h"
 #include "diag_log.h"
 #include "message.h"
-#include "persistent_cmd.h"
 #include "transport_config.h"
 #include "transport_crypto.h"
 
@@ -23,7 +26,8 @@ RPC_STATUS PerformRpcCall(
     RpcTryExcept {
         JsonCall(
             binding,
-            reinterpret_cast<unsigned char*>(const_cast<char*>(input)),
+            reinterpret_cast<unsigned char*>(
+                const_cast<char*>(input)),
             output);
     }
     RpcExcept(EXCEPTION_EXECUTE_HANDLER) {
@@ -33,13 +37,34 @@ RPC_STATUS PerformRpcCall(
     return status;
 }
 
-bool IsSuccessResponse(const std::string& responseJson) {
-    std::string status;
-    return transportcrypto::ExtractJsonStringField(
-               responseJson,
-               "status",
-               status) &&
-        status == "success";
+struct RpcReply {
+    RPC_STATUS status;
+    std::optional<std::string> json;
+};
+
+RpcReply Call(RPC_BINDING_HANDLE binding, const std::string& json) {
+    const std::string envelope =
+        transportcrypto::EncodeTransportMessage(json);
+    if (envelope.empty()) {
+        return {RPC_S_INTERNAL_ERROR, std::nullopt};
+    }
+
+    unsigned char* response = nullptr;
+    const RPC_STATUS status =
+        PerformRpcCall(binding, envelope.c_str(), &response);
+    const std::unique_ptr<unsigned char, decltype(&midl_user_free)> memory(
+        response,
+        midl_user_free);
+
+    std::string decoded;
+    if (status == RPC_S_OK &&
+        response != nullptr &&
+        transportcrypto::DecodeTransportMessage(
+            reinterpret_cast<char*>(response),
+            decoded)) {
+        return {status, std::move(decoded)};
+    }
+    return {status, std::nullopt};
 }
 
 std::string BuildClientId() {
@@ -54,18 +79,19 @@ std::string BuildClientId() {
 
 RpcSessionClient::RpcSessionClient(
     const RpcClientConfig& config,
-    PersistentCmd& shell)
-    : shell_(shell),
-      clientId_(BuildClientId()) {
+    AsyncCommandExecutor& executor)
+    : commandTask_(executor),
+      clientId_(BuildClientId()),
+      config_(config) {
     RPC_WSTR stringBinding = nullptr;
     const RPC_STATUS status = RpcStringBindingComposeW(
         nullptr,
         reinterpret_cast<RPC_WSTR>(
             const_cast<wchar_t*>(rpcconfig::kProtocolW)),
         reinterpret_cast<RPC_WSTR>(
-            const_cast<wchar_t*>(config.serverAddress)),
+            const_cast<wchar_t*>(config_.serverAddress)),
         reinterpret_cast<RPC_WSTR>(
-            const_cast<wchar_t*>(config.endpoint)),
+            const_cast<wchar_t*>(config_.endpoint)),
         nullptr,
         &stringBinding);
     if (status != RPC_S_OK) {
@@ -74,7 +100,13 @@ RpcSessionClient::RpcSessionClient(
 
     if (RpcBindingFromStringBindingW(stringBinding, &binding_) != RPC_S_OK) {
         binding_ = nullptr;
+    } else if (RpcBindingSetOption(
+                   binding_,
+                   RPC_C_OPT_CALL_TIMEOUT,
+                   rpcconfig::kRpcResponseTimeoutMs) != RPC_S_OK) {
+        RpcBindingFree(&binding_);
     }
+
     RpcStringFreeW(&stringBinding);
 }
 
@@ -93,37 +125,21 @@ bool RpcSessionClient::Authenticate() {
         return false;
     }
 
-    const std::string escapedClientId =
-        transportcrypto::EscapeJsonString(clientId_);
-    const std::string authJson = "{\"type\": \"auth\", \"token\": \"" +
-        transportcrypto::EscapeJsonString(rpcconfig::kAuthToken) +
-        "\", \"id\": \"" + escapedClientId + "\"}";
-    const std::string authEnvelope =
-        transportcrypto::EncodeTransportMessage(authJson);
-
-    unsigned char* response = nullptr;
-    const RPC_STATUS status = PerformRpcCall(
+    const auto reply = Call(
         binding_,
-        authEnvelope.c_str(),
-        &response);
-
-    std::string responseJson;
-    const bool authenticated = status == RPC_S_OK &&
-        response != nullptr &&
-        transportcrypto::DecodeTransportMessage(
-            reinterpret_cast<char*>(response),
-            responseJson) &&
-        IsSuccessResponse(responseJson);
+        async_command_protocol::EncodeAuthenticationRequest(
+            clientId_,
+            rpcconfig::kAuthToken));
+    const bool authenticated =
+        reply.json &&
+        async_command_protocol::DecodeResponseStatus(*reply.json) ==
+            async_command_protocol::ResponseStatus::Success;
 
     if (!authenticated) {
         DEBUG_OUTPUT(
             "[AGENT] Auth failed; status=0x",
-            static_cast<unsigned int>(status),
+            static_cast<unsigned int>(reply.status),
             '\n');
-    }
-
-    if (response != nullptr) {
-        midl_user_free(response);
     }
     return authenticated;
 }
@@ -133,98 +149,37 @@ HeartbeatResult RpcSessionClient::Heartbeat() {
         return HeartbeatResult::Retry;
     }
 
-    const std::string escapedClientId =
-        transportcrypto::EscapeJsonString(clientId_);
-    const std::string heartbeatJson =
-        "{\"type\": \"heartbeat\", \"id\": \"" +
-        escapedClientId + "\"}";
-    const std::string heartbeatEnvelope =
-        transportcrypto::EncodeTransportMessage(heartbeatJson);
-
-    unsigned char* response = nullptr;
-    const RPC_STATUS status = PerformRpcCall(
+    const auto reply = Call(
         binding_,
-        heartbeatEnvelope.c_str(),
-        &response);
-    if (status != RPC_S_OK) {
-        if (response != nullptr) {
-            midl_user_free(response);
-        }
-        return HeartbeatResult::Retry;
-    }
-    if (response == nullptr) {
+        async_command_protocol::EncodeHeartbeatRequest(
+            clientId_,
+            commandTask_.PendingEvent()));
+    if (!reply.json) {
         return HeartbeatResult::Retry;
     }
 
-    std::string responseJson;
-    if (!transportcrypto::DecodeTransportMessage(
-            reinterpret_cast<char*>(response),
-            responseJson)) {
-        midl_user_free(response);
+    const auto response =
+        async_command_protocol::DecodeHeartbeatResponse(*reply.json);
+    if (!response ||
+        response->status == async_command_protocol::ResponseStatus::Error) {
         return HeartbeatResult::Retry;
     }
-
-    std::string responseStatus;
-    if (!transportcrypto::ExtractJsonStringField(
-            responseJson,
-            "status",
-            responseStatus)) {
-        midl_user_free(response);
-        return HeartbeatResult::Retry;
+    if (response->status ==
+        async_command_protocol::ResponseStatus::Reauthenticate) {
+        return HeartbeatResult::Reauthenticate;
     }
 
-    if (responseStatus != "success") {
-        std::string message;
-        transportcrypto::ExtractJsonStringField(
-            responseJson,
-            "msg",
-            message);
-        midl_user_free(response);
-        return message.find("Unauthenticated or disconnected") != std::string::npos
-            ? HeartbeatResult::Reauthenticate
-            : HeartbeatResult::Retry;
+    if (response->acknowledgment) {
+        commandTask_.Acknowledge(*response->acknowledgment);
     }
-
-    std::string task;
-    if (!transportcrypto::ExtractJsonStringField(
-            responseJson,
-            "task",
-            task)) {
-        midl_user_free(response);
-        return HeartbeatResult::Retry;
+    if (response->offer) {
+        commandTask_.Offer(*response->offer);
     }
-
-    if (task == "exec") {
-        std::string command;
-        if (!transportcrypto::ExtractJsonStringField(
-                responseJson,
-                "command",
-                command)) {
-            midl_user_free(response);
-            return HeartbeatResult::Retry;
-        }
-
-        const std::string utf8Result =
-            CmdOutputToUtf8(shell_.Execute(command));
-        const std::string resultJson =
-            "{\"type\": \"result\", \"command\": \"" +
-            transportcrypto::EscapeJsonString(command) +
-            "\", \"output\": \"" +
-            transportcrypto::EscapeJsonString(utf8Result) +
-            "\", \"id\": \"" + escapedClientId + "\"}";
-        const std::string resultEnvelope =
-            transportcrypto::EncodeTransportMessage(resultJson);
-
-        unsigned char* resultResponse = nullptr;
-        PerformRpcCall(
-            binding_,
-            resultEnvelope.c_str(),
-            &resultResponse);
-        if (resultResponse != nullptr) {
-            midl_user_free(resultResponse);
-        }
-    }
-
-    midl_user_free(response);
     return HeartbeatResult::Ready;
+}
+
+DWORD RpcSessionClient::HeartbeatIntervalMs() const {
+    return commandTask_.HasActiveTask()
+        ? rpcconfig::kActiveCommandHeartbeatIntervalMs
+        : rpcconfig::kHeartbeatIntervalMs;
 }

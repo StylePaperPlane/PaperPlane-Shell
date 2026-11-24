@@ -47,7 +47,7 @@ void RunRpcAgent(const RpcClientConfig& config) {
             }
         }
 
-        Sleep(rpcconfig::kHeartbeatIntervalMs);
+        Sleep(session.HeartbeatIntervalMs());
     }
 }
 

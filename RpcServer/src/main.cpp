@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
     SetConsoleMode(stdinHandle, mode);
 
     ServerState state;
-    InitializeRpcService(state);
+    InitializeRpcService(state, MakeConsoleEvents());
     StartConsoleThreads(state);
 
     const RPC_STATUS bindStatus = RpcServerUseProtseqEpA(
@@ -54,7 +54,6 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    RpcServerRegisterAuthInfoA(NULL, RPC_C_AUTHN_WINNT, NULL, NULL);
     RpcServerRegisterIfEx(
         MessageRPC_v2_0_s_ifspec,
         NULL,

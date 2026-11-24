@@ -1,25 +1,37 @@
 #pragma once
 
-#include <Windows.h>
-
+#include <memory>
 #include <string>
+#include <string_view>
 
-class PersistentCmd {
+#include "async_command_executor.h"
+
+class PrivilegedShellProcess;
+class ShellProcessLauncher;
+
+class PersistentCmd final : public AsyncCommandExecutor {
 public:
     PersistentCmd();
-    ~PersistentCmd();
+    ~PersistentCmd() override;
+
+    PersistentCmd(const PersistentCmd&) = delete;
+    PersistentCmd& operator=(const PersistentCmd&) = delete;
 
     bool Init();
-    std::string Execute(const std::string& command);
+    AsyncCommandCompletion Run(
+        const AsyncCommandInvocation& invocation,
+        std::stop_token stop,
+        const AsyncCommandOutput& onOutput,
+        const AsyncCommandInputProvider& takeInput) override;
     void Cleanup();
 
 private:
-    HANDLE stdinRead_ = NULL;
-    HANDLE stdinWrite_ = NULL;
-    HANDLE stdoutRead_ = NULL;
-    HANDLE stdoutWrite_ = NULL;
-    PROCESS_INFORMATION processInfo_{};
-    const std::string endToken_ = "___RPC_CMD_DONE___";
-};
+    bool EnsureShell();
+    bool WaitForReady();
+    bool WriteInputLine(std::string_view text);
 
-std::string CmdOutputToUtf8(const std::string& input);
+    std::unique_ptr<ShellProcessLauncher> launcher_;
+    std::unique_ptr<PrivilegedShellProcess> process_;
+    std::string promptToken_;
+    std::string pendingRead_;
+};

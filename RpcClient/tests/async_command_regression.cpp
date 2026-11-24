@@ -1,0 +1,420 @@
+#include <atomic>
+#include <Windows.h>
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "async_command_executor.h"
+#include "async_command_protocol.h"
+#include "command_registry.h"
+#include "command_task.h"
+#include "console_command.h"
+#include "shell_protocol.h"
+#include "shell_stream_decoder.h"
+#include "transport_crypto.h"
+#include "wire_json.h"
+
+using namespace std::chrono_literals;
+namespace protocol = async_command_protocol;
+
+namespace {
+
+void Check(bool condition, const char* message) {
+    if (!condition) {
+        std::cerr << "FAIL: " << message << '\n';
+        std::exit(EXIT_FAILURE);
+    }
+}
+
+template <typename Predicate>
+bool WaitFor(Predicate predicate, std::chrono::milliseconds timeout) {
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (predicate()) {
+            return true;
+        }
+        std::this_thread::sleep_for(10ms);
+    }
+    return predicate();
+}
+
+std::optional<AsyncCommandEvent> WaitForCompletion(
+    CommandTask& task,
+    std::chrono::milliseconds timeout) {
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    while (std::chrono::steady_clock::now() < deadline) {
+        const auto event = task.PendingEvent();
+        if (event && event->completion) {
+            return event;
+        }
+        if (event) {
+            task.Acknowledge({event->taskId, event->sequence});
+        }
+        std::this_thread::sleep_for(10ms);
+    }
+    return std::nullopt;
+}
+
+class FakeExecutor final : public AsyncCommandExecutor {
+public:
+    AsyncCommandCompletion Run(
+        const AsyncCommandInvocation& invocation,
+        std::stop_token stop,
+        const AsyncCommandOutput& onOutput,
+        const AsyncCommandInputProvider& takeInput) override {
+        onOutput("first-");
+        if (invocation.command == "quick") {
+            onOutput("second");
+            return {"succeeded", 7};
+        }
+        if (invocation.command == "input") {
+            onOutput("ready");
+            while (!stop.stop_requested()) {
+                if (auto input = takeInput()) {
+                    ++inputCount;
+                    inputValue = *input;
+                    onOutput("got:" + *input);
+                    return {"succeeded", 0};
+                }
+                std::this_thread::sleep_for(10ms);
+            }
+            return {"cancelled", std::nullopt};
+        }
+        while (!stop.stop_requested()) {
+            std::this_thread::sleep_for(10ms);
+        }
+        return {"cancelled", std::nullopt};
+    }
+
+    std::atomic<int> inputCount{0};
+    std::string inputValue;
+};
+
+void CheckProtocol() {
+    const AsyncCommandEvent output{
+        "task-1",
+        2,
+        AsyncCommandEventKind::Output,
+        "quoted \"text\"\nsecond line",
+        std::nullopt,
+        true};
+    std::string_view error;
+    const auto request = protocol::DecodeRequest(
+        protocol::EncodeHeartbeatRequest("report", output),
+        error);
+    Check(request &&
+            request->clientId == "report" &&
+            request->asyncCommandsSupported &&
+            request->event &&
+            request->event->output == output.output &&
+            request->event->truncated,
+        "heartbeat output round trip");
+
+    const AsyncCommandOffer offer{
+        "task-1",
+        "echo \"quoted\"",
+        7,
+        false,
+        AsyncCommandInput{3, "hello world"}};
+    const auto response = protocol::DecodeHeartbeatResponse(
+        protocol::EncodeHeartbeatResponse(
+            AsyncCommandAcknowledgment{"task-1", 2},
+            offer));
+    Check(response &&
+            response->acknowledgment &&
+            response->acknowledgment->sequence == 2 &&
+            response->offer &&
+            response->offer->command == offer.command &&
+            response->offer->input &&
+            response->offer->input->text == offer.input->text,
+        "offer round trip");
+
+    const auto malformed = protocol::DecodeRequest(
+        R"({"type":"heartbeat","id":"client","protocol":"async-command-v1","task_id":"job","sequence":"2","report":"output"})",
+        error);
+    Check(!malformed, "output report without output must fail");
+}
+
+void CheckMandatoryEncryption() {
+    const std::string plain = R"({"status":"success","task":"none"})";
+    std::string decoded;
+    Check(!transportcrypto::DecodeTransportMessage(plain, decoded),
+        "plaintext RPC payload must be rejected");
+
+    const std::string envelope =
+        transportcrypto::EncodeTransportMessage(plain);
+    Check(!envelope.empty(), "RPC payload must encrypt");
+    Check(transportcrypto::DecodeTransportMessage(envelope, decoded) &&
+            decoded == plain,
+        "encrypted RPC payload round trip");
+
+    std::string nonce;
+    std::string payload;
+    Check(wire_json::ExtractJsonStringField(envelope, "nonce", nonce) &&
+            wire_json::ExtractJsonStringField(envelope, "payload", payload),
+        "encrypted envelope fields");
+    const std::string unauthenticated =
+        "{\"nonce\":\"" + nonce +
+        "\",\"payload\":\"" + payload + "\"}";
+    Check(!transportcrypto::DecodeTransportMessage(unauthenticated, decoded),
+        "envelope without version and MAC must be rejected");
+
+    std::string tampered = envelope;
+    const auto mac = tampered.rfind("\"mac\"");
+    Check(mac != std::string::npos, "encrypted envelope MAC");
+    const auto value = tampered.find('"', mac + 5);
+    Check(value != std::string::npos && value + 1 < tampered.size(),
+        "encrypted envelope MAC value");
+    tampered[value + 1] = tampered[value + 1] == '0' ? '1' : '0';
+    Check(!transportcrypto::DecodeTransportMessage(tampered, decoded),
+        "tampered RPC envelope must be rejected");
+}
+
+void CheckShellProtocol() {
+    const std::string prompt =
+        CreateShellPromptToken(1234);
+    const std::string command =
+        BuildShellCommandLine("echo hello", prompt);
+    Check(command.find("echo hello & prompt ") != std::string::npos,
+        "shell command resets prompt");
+
+    const std::string marker = BuildShellMarker("task-9");
+    const std::string output =
+        "hello\r\n" + marker + ":7\r\nnext";
+    const auto completion =
+        ParseShellCompletionLine(output, marker);
+    Check(completion &&
+            completion->markerPosition == 7 &&
+            completion->exitCode == 7 &&
+            completion->consumed ==
+                output.find("\r\nnext") + 2,
+        "shell completion parsing");
+
+    Check(PendingShellTokenPrefixLength(
+              "text" + prompt.substr(0, 5),
+              prompt) == 5,
+        "partial prompt prefix");
+}
+
+void CheckShellStreamDecoder() {
+    const wchar_t text[] = L"已启用";
+    const int bytesLength = WideCharToMultiByte(
+        CP_OEMCP,
+        0,
+        text,
+        -1,
+        nullptr,
+        0,
+        nullptr,
+        nullptr);
+    Check(bytesLength > 1, "OEM text encoding");
+    std::string encoded(static_cast<std::size_t>(bytesLength), '\0');
+    Check(WideCharToMultiByte(
+              CP_OEMCP,
+              0,
+              text,
+              -1,
+              encoded.data(),
+              bytesLength,
+              nullptr,
+              nullptr) == bytesLength,
+        "OEM text round trip");
+    encoded.pop_back();
+
+    const int utf8Length = WideCharToMultiByte(
+        CP_UTF8,
+        0,
+        text,
+        -1,
+        nullptr,
+        0,
+        nullptr,
+        nullptr);
+    std::string expected(static_cast<std::size_t>(utf8Length), '\0');
+    Check(WideCharToMultiByte(
+              CP_UTF8,
+              0,
+              text,
+              -1,
+              expected.data(),
+              utf8Length,
+              nullptr,
+              nullptr) == utf8Length,
+        "UTF-8 text encoding");
+    expected.pop_back();
+
+    ShellStreamDecoder decoder;
+    std::string actual;
+    const AsyncCommandOutput collect = [&](std::string_view output) {
+        actual.append(output);
+    };
+    Check(decoder.Append(encoded, collect), "OEM stream decode");
+    Check(decoder.Complete(collect), "OEM stream completion");
+    Check(actual == expected, "DBCS character at chunk tail");
+}
+
+void CheckConsoleParser() {
+    const auto select = ParseConsoleCommand("cmd 2", false);
+    Check(select.kind == ConsoleCommandKind::SelectClient &&
+            select.target == "2",
+        "console select");
+
+    const auto send =
+        ParseConsoleCommand("send task-1 hello world", true);
+    Check(send.kind == ConsoleCommandKind::SendInput &&
+            send.taskId == "task-1" &&
+            send.input == "hello world",
+        "console send");
+
+    const auto timed =
+        ParseConsoleCommand("--timeout 5 ping 127.0.0.1", true);
+    Check(timed.kind == ConsoleCommandKind::RunCommand &&
+            timed.timeoutSeconds == 5 &&
+            timed.command == "ping 127.0.0.1",
+        "console timeout command");
+
+    const auto invalid =
+        ParseConsoleCommand("--timeout nope ping", true);
+    Check(invalid.kind == ConsoleCommandKind::Invalid,
+        "console invalid timeout");
+}
+
+void CheckTaskAckReplay() {
+    FakeExecutor executor;
+    CommandTask task(executor);
+    task.Offer({"quick", "quick"});
+
+    auto event = task.PendingEvent();
+    Check(event &&
+            event->kind == AsyncCommandEventKind::Accepted &&
+            event->sequence == 1,
+        "accepted event");
+    const auto accepted = *event;
+    Check(task.PendingEvent()->sequence == accepted.sequence,
+        "accepted replay before ack");
+    task.Acknowledge({accepted.taskId, accepted.sequence});
+
+    Check(WaitFor(
+              [&] {
+                  const auto pending = task.PendingEvent();
+                  return pending &&
+                      pending->kind == AsyncCommandEventKind::Output;
+              },
+              2s),
+        "output event");
+    event = task.PendingEvent();
+    const auto outputSequence = event->sequence;
+    Check(task.PendingEvent()->sequence == outputSequence,
+        "output replay before ack");
+    task.Acknowledge({event->taskId, event->sequence});
+
+    Check(WaitFor(
+              [&] {
+                  const auto pending = task.PendingEvent();
+                  return pending &&
+                      pending->kind == AsyncCommandEventKind::Completed;
+              },
+              2s),
+        "completed event");
+    event = task.PendingEvent();
+    Check(event->completion && event->completion->exitCode == 7,
+        "completion exit code");
+    task.Acknowledge({event->taskId, event->sequence});
+    Check(!task.PendingEvent(), "task reset after completed ack");
+}
+
+void CheckInputIdempotence() {
+    FakeExecutor executor;
+    CommandTask task(executor);
+    task.Offer({"input-task", "input"});
+    auto accepted = task.PendingEvent();
+    task.Acknowledge({accepted->taskId, accepted->sequence});
+
+    const AsyncCommandInput input{5, "hello"};
+    task.Offer({"input-task", "input", std::nullopt, false, input});
+    task.Offer({"input-task", "input", std::nullopt, false, input});
+    Check(WaitFor(
+              [&] {
+                  return executor.inputCount.load() == 1;
+              },
+              2s),
+        "duplicate input delivered once");
+    Check(executor.inputValue == "hello", "input value");
+
+    auto completed = WaitForCompletion(task, 2s);
+    Check(completed.has_value(), "input task completion");
+    task.Acknowledge({completed->taskId, completed->sequence});
+}
+
+void CheckRegistry() {
+    CommandRegistry registry;
+    Check(registry.Submit("client", {"task", "dir", std::nullopt}),
+        "submit registry task");
+    Check(registry.Poll(
+              "client",
+              AsyncCommandEvent{"task", 1, AsyncCommandEventKind::Accepted})
+              .report == CommandReportDisposition::Applied,
+        "registry accepted");
+    Check(registry.Poll(
+              "client",
+              AsyncCommandEvent{
+                  "task", 2, AsyncCommandEventKind::Output, "abc"})
+              .report == CommandReportDisposition::Applied,
+        "registry output");
+    Check(registry.Poll(
+              "client",
+              AsyncCommandEvent{
+                  "task", 2, AsyncCommandEventKind::Output, "abc"})
+              .report == CommandReportDisposition::Duplicate,
+        "registry duplicate");
+    Check(registry.Poll(
+              "client",
+              AsyncCommandEvent{"task", 4, AsyncCommandEventKind::Output})
+              .report == CommandReportDisposition::Invalid,
+        "registry sequence gap");
+
+    Check(registry.SendInput("client", "task", "answer"),
+        "registry input");
+    const auto pending = registry.Poll("client", std::nullopt);
+    Check(pending.offer &&
+            pending.offer->input &&
+            pending.offer->input->text == "answer",
+        "registry input replay");
+
+    const AsyncCommandCompletion completion{"succeeded", 0};
+    Check(registry.Poll(
+              "client",
+              AsyncCommandEvent{
+                  "task",
+                  3,
+                  AsyncCommandEventKind::Completed,
+                  {},
+                  completion})
+              .report == CommandReportDisposition::Applied,
+        "registry completed");
+    const auto status = registry.Status("client");
+    Check(status &&
+            status->phase == "completed" &&
+            status->command == "dir",
+        "registry final status");
+}
+
+}  // namespace
+
+int main() {
+    CheckMandatoryEncryption();
+    CheckShellProtocol();
+    CheckShellStreamDecoder();
+    CheckConsoleParser();
+    CheckProtocol();
+    CheckTaskAckReplay();
+    CheckInputIdempotence();
+    CheckRegistry();
+    std::cout << "PASS: mandatory wire encryption, shell protocol, stream decoder, "
+                 "console parser, "
+                 "async command protocol, ACK replay, input idempotence, "
+                 "registry sequencing, and completion.\n";
+}

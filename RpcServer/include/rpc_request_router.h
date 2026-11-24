@@ -1,26 +1,23 @@
 #pragma once
 
-#include <memory>
 #include <string>
 
+#include "async_command_protocol.h"
+#include "server_events.h"
 #include "server_state.h"
 
 class RpcRequestRouter {
 public:
-    explicit RpcRequestRouter(ServerState& state);
+    RpcRequestRouter(ServerState& state, ServerEvents events);
 
-    std::string HandleEnvelope(const std::string& encryptedEnvelope);
+    std::string HandleRequest(const std::string& requestJson);
 
 private:
-    std::string BuildErrorResponse(const char* message) const;
     std::string HandleAuthRequest(
-        const std::string& request,
-        const std::string& clientId);
+        const async_command_protocol::Request& request);
     std::string HandleHeartbeat(
-        const std::shared_ptr<ClientState>& client) const;
-    std::string HandleResult(
-        const std::shared_ptr<ClientState>& client,
-        const std::string& request);
+        const async_command_protocol::Request& request);
 
     ServerState& state_;
+    ServerEvents events_;
 };

@@ -5,89 +5,140 @@
       <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
       <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
     </Filter>
-    <Filter Include="头文件\共享">
-      <UniqueIdentifier>{C0D2A42D-6051-4A32-9D9E-BFD67924C527}</UniqueIdentifier>
+    <Filter Include="头文件\Console">
+      <UniqueIdentifier>{07F6D71C-6B50-425A-860A-C76D3E98F117}</UniqueIdentifier>
     </Filter>
-    <Filter Include="头文件\共享\Crypto">
-      <UniqueIdentifier>{7D041B24-85F4-4718-8C03-830D47E0B8B0}</UniqueIdentifier>
+    <Filter Include="头文件\Console\Runtime">
+      <UniqueIdentifier>{A8B5E1C0-7B7B-4A3E-9D97-4D6A1A7E5201}</UniqueIdentifier>
     </Filter>
-    <Filter Include="头文件\共享\RPC">
-      <UniqueIdentifier>{6CDE1524-2552-4904-A120-E004F6FA1F38}</UniqueIdentifier>
+    <Filter Include="头文件\Console\Commands">
+      <UniqueIdentifier>{B8B5E1C0-7B7B-4A3E-9D97-4D6A1A7E5202}</UniqueIdentifier>
     </Filter>
-    <Filter Include="头文件\Diagnostics">
-      <UniqueIdentifier>{8D34A053-5E8B-4D4D-B9EA-C7C79288A880}</UniqueIdentifier>
+    <Filter Include="头文件\Console\Rendering">
+      <UniqueIdentifier>{C8B5E1C0-7B7B-4A3E-9D97-4D6A1A7E5203}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Service">
+      <UniqueIdentifier>{7BF39507-E9DB-4C23-9154-4313E969D286}</UniqueIdentifier>
     </Filter>
     <Filter Include="头文件\Session">
       <UniqueIdentifier>{88FCD53D-B9AA-4226-8CD7-4C0B10D78753}</UniqueIdentifier>
     </Filter>
-    <Filter Include="头文件\Console">
-      <UniqueIdentifier>{07F6D71C-6B50-425A-860A-C76D3E98F117}</UniqueIdentifier>
+    <Filter Include="头文件\Session\Clients">
+      <UniqueIdentifier>{D8B5E1C0-7B7B-4A3E-9D97-4D6A1A7E5204}</UniqueIdentifier>
     </Filter>
-    <Filter Include="头文件\Service">
-      <UniqueIdentifier>{7BF39507-E9DB-4C23-9154-4313E969D286}</UniqueIdentifier>
+    <Filter Include="头文件\Session\Commands">
+      <UniqueIdentifier>{E8B5E1C0-7B7B-4A3E-9D97-4D6A1A7E5205}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Session\State">
+      <UniqueIdentifier>{F8B5E1C0-7B7B-4A3E-9D97-4D6A1A7E5206}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Shared">
+      <UniqueIdentifier>{C0D2A42D-6051-4A32-9D9E-BFD67924C527}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Shared\RPC">
+      <UniqueIdentifier>{6CDE1524-2552-4904-A120-E004F6FA1F38}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Shared\Crypto">
+      <UniqueIdentifier>{7D041B24-85F4-4718-8C03-830D47E0B8B0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\Shared\Diagnostics">
+      <UniqueIdentifier>{8D34A053-5E8B-4D4D-B9EA-C7C79288A880}</UniqueIdentifier>
     </Filter>
     <Filter Include="源文件">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
-    <Filter Include="源文件\共享">
-      <UniqueIdentifier>{6234EDAD-22D8-46D8-A726-A6C0B0EE5C75}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="源文件\共享\Crypto">
-      <UniqueIdentifier>{FBA95569-73A7-4F02-A218-9B614B545AA0}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="源文件\共享\RPC">
-      <UniqueIdentifier>{DC5C67E4-5497-45E8-B5A8-A356A815A3B0}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="源文件\Session">
-      <UniqueIdentifier>{3BBE30BB-6F3E-425D-BDB0-E73FF9EA6522}</UniqueIdentifier>
+    <Filter Include="源文件\入口">
+      <UniqueIdentifier>{B6BA7944-C670-42A5-BBD8-4DBE440E675F}</UniqueIdentifier>
     </Filter>
     <Filter Include="源文件\Console">
       <UniqueIdentifier>{C942114F-E13A-4666-BA9A-FEC619941A26}</UniqueIdentifier>
     </Filter>
+    <Filter Include="源文件\Console\Runtime">
+      <UniqueIdentifier>{A9B5E1C0-7B7B-4A3E-9D97-4D6A1A7E5207}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Console\Commands">
+      <UniqueIdentifier>{B9B5E1C0-7B7B-4A3E-9D97-4D6A1A7E5208}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Console\Rendering">
+      <UniqueIdentifier>{C9B5E1C0-7B7B-4A3E-9D97-4D6A1A7E5209}</UniqueIdentifier>
+    </Filter>
     <Filter Include="源文件\Service">
       <UniqueIdentifier>{3107AA72-0EC9-4A53-8DD7-FDB0A2AF2CB6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="源文件\入口">
-      <UniqueIdentifier>{B6BA7944-C670-42A5-BBD8-4DBE440E675F}</UniqueIdentifier>
+    <Filter Include="源文件\Session">
+      <UniqueIdentifier>{3BBE30BB-6F3E-425D-BDB0-E73FF9EA6522}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Session\Clients">
+      <UniqueIdentifier>{D9B5E1C0-7B7B-4A3E-9D97-4D6A1A7E5210}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Session\Commands">
+      <UniqueIdentifier>{E9B5E1C0-7B7B-4A3E-9D97-4D6A1A7E5211}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Shared">
+      <UniqueIdentifier>{6234EDAD-22D8-46D8-A726-A6C0B0EE5C75}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Shared\RPC">
+      <UniqueIdentifier>{DC5C67E4-5497-45E8-B5A8-A356A815A3B0}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\shared\diagnostics\console_output.h">
+      <Filter>头文件\Shared\Diagnostics</Filter>
+    </ClInclude>
     <ClInclude Include="..\shared\diagnostics\diag_log.h">
-      <Filter>头文件\Diagnostics</Filter>
+      <Filter>头文件\Shared\Diagnostics</Filter>
+    </ClInclude>
+    <ClInclude Include="..\shared\rpc\async_command_protocol.h">
+      <Filter>头文件\Shared\RPC</Filter>
+    </ClInclude>
+    <ClInclude Include="..\shared\rpc\async_command_types.h">
+      <Filter>头文件\Shared\RPC</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\crypto\aes.h">
-      <Filter>头文件\共享\Crypto</Filter>
+      <Filter>头文件\Shared\Crypto</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\crypto\aes_core.h">
-      <Filter>头文件\共享\Crypto</Filter>
+      <Filter>头文件\Shared\Crypto</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\crypto\aes_tables.h">
-      <Filter>头文件\共享\Crypto</Filter>
+      <Filter>头文件\Shared\Crypto</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\rpc\message.h">
-      <Filter>头文件\共享\RPC</Filter>
+      <Filter>头文件\Shared\RPC</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\rpc\rpc_client_config.h">
-      <Filter>头文件\共享\RPC</Filter>
+      <Filter>头文件\Shared\RPC</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\rpc\transport_config.h">
-      <Filter>头文件\共享\RPC</Filter>
+      <Filter>头文件\Shared\RPC</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\rpc\transport_crypto.h">
-      <Filter>头文件\共享\RPC</Filter>
+      <Filter>头文件\Shared\RPC</Filter>
     </ClInclude>
-    <ClInclude Include="include\client_registry.h">
-      <Filter>头文件\Session</Filter>
+    <ClInclude Include="..\shared\rpc\wire_json.h">
+      <Filter>头文件\Shared\RPC</Filter>
+    </ClInclude>
+    <ClInclude Include="include\client_directory.h">
+      <Filter>头文件\Session\Clients</Filter>
     </ClInclude>
     <ClInclude Include="include\client_state.h">
-      <Filter>头文件\Session</Filter>
+      <Filter>头文件\Session\Clients</Filter>
+    </ClInclude>
+    <ClInclude Include="include\command_registry.h">
+      <Filter>头文件\Session\Commands</Filter>
     </ClInclude>
     <ClInclude Include="include\server_state.h">
-      <Filter>头文件\Session</Filter>
+      <Filter>头文件\Session\State</Filter>
     </ClInclude>
     <ClInclude Include="include\command_console.h">
-      <Filter>头文件\Console</Filter>
+      <Filter>头文件\Console\Runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="include\console_command.h">
+      <Filter>头文件\Console\Commands</Filter>
+    </ClInclude>
+    <ClInclude Include="include\console_renderer.h">
+      <Filter>头文件\Console\Rendering</Filter>
     </ClInclude>
     <ClInclude Include="include\rpc_service.h">
       <Filter>头文件\Service</Filter>
@@ -95,16 +146,31 @@
     <ClInclude Include="include\rpc_request_router.h">
       <Filter>头文件\Service</Filter>
     </ClInclude>
+    <ClInclude Include="include\server_events.h">
+      <Filter>头文件\Service</Filter>
+    </ClInclude>
     <ClInclude Include="include\server_options.h">
       <Filter>头文件\Service</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\client_registry.cpp">
-      <Filter>源文件\Session</Filter>
+    <ClCompile Include="..\shared\rpc\message_s.c">
+      <Filter>源文件\Shared\RPC</Filter>
+    </ClCompile>
+    <ClCompile Include="src\command_registry.cpp">
+      <Filter>源文件\Session\Commands</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client_directory.cpp">
+      <Filter>源文件\Session\Clients</Filter>
     </ClCompile>
     <ClCompile Include="src\command_console.cpp">
-      <Filter>源文件\Console</Filter>
+      <Filter>源文件\Console\Runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="src\console_command.cpp">
+      <Filter>源文件\Console\Commands</Filter>
+    </ClCompile>
+    <ClCompile Include="src\console_renderer.cpp">
+      <Filter>源文件\Console\Rendering</Filter>
     </ClCompile>
     <ClCompile Include="src\main.cpp">
       <Filter>源文件\入口</Filter>

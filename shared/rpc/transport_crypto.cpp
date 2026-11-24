@@ -1,0 +1,244 @@
+#include "transport_crypto.h"
+
+#include <Windows.h>
+#include <bcrypt.h>
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "..\crypto\aes.h"
+#include "wire_json.h"
+
+#pragma comment(lib, "Bcrypt.lib")
+
+namespace {
+
+constexpr char kTransportVersion[] = "1";
+
+const std::array<std::uint8_t, 16>& TransportKey() {
+    static const std::array<std::uint8_t, 16> key = {
+        'R', 'p', 'c', 'M', 's', 'g', 'K', 'e',
+        'y', '2', '0', '2', '6', '!', '!', 'X'};
+    return key;
+}
+
+const std::array<std::uint8_t, 32>& MacKey() {
+    static const std::array<std::uint8_t, 32> key = {
+        'R', 'p', 'c', 'M', 's', 'g', 'M', 'a',
+        'c', 'K', 'e', 'y', '2', '0', '2', '6',
+        '!', 'H', 'm', 'a', 'c', 'S', 'h', 'a',
+        '2', '5', '6', '!', '!', 'X', 'Y', 'Z'};
+    return key;
+}
+
+bool FillRandomBytes(std::array<std::uint8_t, 16>& bytes) {
+    return BCryptGenRandom(
+               nullptr,
+               reinterpret_cast<PUCHAR>(bytes.data()),
+               static_cast<ULONG>(bytes.size()),
+               BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
+}
+
+bool HexToNonce(
+    const std::string& nonceHex,
+    std::array<std::uint8_t, 16>& nonce) {
+    const auto nonceBytes = aes128cbc::hexToBytes(nonceHex);
+    if (nonceBytes.size() != nonce.size()) {
+        return false;
+    }
+    for (std::size_t index = 0; index < nonce.size(); ++index) {
+        nonce[index] = nonceBytes[index];
+    }
+    return true;
+}
+
+bool ComputeEnvelopeMac(
+    const std::string& version,
+    const std::string& nonceHex,
+    const std::string& payloadHex,
+    std::string& macHex) {
+    BCRYPT_ALG_HANDLE algorithm = nullptr;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+    if (BCryptOpenAlgorithmProvider(
+            &algorithm,
+            BCRYPT_SHA256_ALGORITHM,
+            nullptr,
+            BCRYPT_ALG_HANDLE_HMAC_FLAG) < 0) {
+        return false;
+    }
+
+    bool success = false;
+    do {
+        DWORD objectLength = 0;
+        DWORD bytesCopied = 0;
+        if (BCryptGetProperty(
+                algorithm,
+                BCRYPT_OBJECT_LENGTH,
+                reinterpret_cast<PUCHAR>(&objectLength),
+                sizeof(objectLength),
+                &bytesCopied,
+                0) < 0) {
+            break;
+        }
+
+        DWORD hashLength = 0;
+        if (BCryptGetProperty(
+                algorithm,
+                BCRYPT_HASH_LENGTH,
+                reinterpret_cast<PUCHAR>(&hashLength),
+                sizeof(hashLength),
+                &bytesCopied,
+                0) < 0) {
+            break;
+        }
+
+        std::vector<unsigned char> hashObject(objectLength);
+        std::vector<unsigned char> hashValue(hashLength);
+        const auto& key = MacKey();
+        if (BCryptCreateHash(
+                algorithm,
+                &hash,
+                hashObject.data(),
+                static_cast<ULONG>(hashObject.size()),
+                const_cast<PUCHAR>(
+                    reinterpret_cast<const UCHAR*>(key.data())),
+                static_cast<ULONG>(key.size()),
+                0) < 0) {
+            break;
+        }
+
+        const std::string macInput =
+            version + ":" + nonceHex + ":" + payloadHex;
+        if (BCryptHashData(
+                hash,
+                const_cast<PUCHAR>(
+                    reinterpret_cast<const UCHAR*>(macInput.data())),
+                static_cast<ULONG>(macInput.size()),
+                0) < 0 ||
+            BCryptFinishHash(
+                hash,
+                hashValue.data(),
+                static_cast<ULONG>(hashValue.size()),
+                0) < 0) {
+            break;
+        }
+
+        macHex = aes128cbc::bytesToHex(
+            std::vector<std::uint8_t>(
+                hashValue.begin(),
+                hashValue.end()));
+        success = true;
+    } while (false);
+
+    if (hash != nullptr) {
+        BCryptDestroyHash(hash);
+    }
+    BCryptCloseAlgorithmProvider(algorithm, 0);
+    return success;
+}
+
+bool FixedTimeEquals(
+    const std::string& left,
+    const std::string& right) {
+    if (left.size() != right.size()) {
+        return false;
+    }
+    unsigned char difference = 0;
+    for (std::size_t index = 0; index < left.size(); ++index) {
+        difference |= static_cast<unsigned char>(
+            left[index] ^ right[index]);
+    }
+    return difference == 0;
+}
+
+std::string EncryptEnvelope(const std::string& plainJson) {
+    std::array<std::uint8_t, 16> nonce{};
+    if (!FillRandomBytes(nonce)) {
+        return {};
+    }
+
+    const std::vector<std::uint8_t> plainBytes(
+        plainJson.begin(),
+        plainJson.end());
+    const auto cipherBytes =
+        aes128cbc::encrypt(plainBytes, TransportKey(), nonce);
+    const std::string nonceHex = aes128cbc::bytesToHex(
+        std::vector<std::uint8_t>(nonce.begin(), nonce.end()));
+    const std::string payloadHex =
+        aes128cbc::bytesToHex(cipherBytes);
+
+    std::string macHex;
+    if (!ComputeEnvelopeMac(
+            kTransportVersion,
+            nonceHex,
+            payloadHex,
+            macHex)) {
+        return {};
+    }
+
+    return "{\"ver\": \"" + std::string(kTransportVersion) +
+        "\", \"nonce\": \"" + nonceHex +
+        "\", \"payload\": \"" + payloadHex +
+        "\", \"mac\": \"" + macHex + "\"}";
+}
+
+bool DecryptEnvelope(
+    const std::string& envelope,
+    std::string& plainJson) {
+    std::string version;
+    std::string nonceHex;
+    std::string payloadHex;
+    std::string macHex;
+    if (!wire_json::ExtractJsonStringField(envelope, "ver", version) ||
+        !wire_json::ExtractJsonStringField(envelope, "nonce", nonceHex) ||
+        !wire_json::ExtractJsonStringField(envelope, "payload", payloadHex) ||
+        !wire_json::ExtractJsonStringField(envelope, "mac", macHex) ||
+        version != kTransportVersion) {
+        return false;
+    }
+
+    std::string expectedMac;
+    if (!ComputeEnvelopeMac(
+            version,
+            nonceHex,
+            payloadHex,
+            expectedMac) ||
+        !FixedTimeEquals(macHex, expectedMac)) {
+        return false;
+    }
+
+    std::array<std::uint8_t, 16> nonce{};
+    if (!HexToNonce(nonceHex, nonce)) {
+        return false;
+    }
+
+    const auto cipherBytes = aes128cbc::hexToBytes(payloadHex);
+    if (cipherBytes.empty()) {
+        return false;
+    }
+    const auto plainBytes =
+        aes128cbc::decrypt(cipherBytes, TransportKey(), nonce);
+    if (plainBytes.empty()) {
+        return false;
+    }
+    plainJson.assign(plainBytes.begin(), plainBytes.end());
+    return true;
+}
+
+}  // namespace
+
+namespace transportcrypto {
+
+std::string EncodeTransportMessage(const std::string& plainJson) {
+    return EncryptEnvelope(plainJson);
+}
+
+bool DecodeTransportMessage(
+    const std::string& encryptedMessage,
+    std::string& plainJson) {
+    return DecryptEnvelope(encryptedMessage, plainJson);
+}
+
+}  // namespace transportcrypto

@@ -1,122 +1,80 @@
-#define _CRT_SECURE_NO_WARNINGS
-
 #include "rpc_request_router.h"
 
-#include <string>
+#include <utility>
 
-#include "client_registry.h"
-#include "diag_log.h"
+#include "client_directory.h"
 #include "transport_config.h"
-#include "transport_crypto.h"
 
-RpcRequestRouter::RpcRequestRouter(ServerState& state) : state_(state) {
-}
+namespace protocol = async_command_protocol;
 
-std::string RpcRequestRouter::BuildErrorResponse(const char* message) const {
-    return std::string("{\"status\": \"error\", \"msg\": \"") +
-        transportcrypto::EscapeJsonString(message == nullptr ? "" : message) +
-        "\"}";
-}
+RpcRequestRouter::RpcRequestRouter(
+    ServerState& state,
+    ServerEvents events)
+    : state_(state),
+      events_(std::move(events)) {}
 
 std::string RpcRequestRouter::HandleAuthRequest(
-    const std::string& request,
-    const std::string& clientId) {
-    std::string token;
-    if (clientId.empty() ||
-        !transportcrypto::ExtractJsonStringField(request, "token", token) ||
-        token != rpcconfig::kAuthToken) {
-        return "{\"status\": \"failed\", \"msg\": \"Invalid token\"}";
+    const protocol::Request& request) {
+    if (request.clientId.empty() ||
+        request.token != rpcconfig::kAuthToken) {
+        return protocol::EncodeAuthenticationResponse(false);
     }
 
-    const ClientRegistration registration = RegisterClient(state_, clientId);
-    if (registration.isNew) {
-        const std::shared_ptr<ClientState>& client = registration.client;
-        DEBUG_LOG(
-            "\n[SUCCESS] 新客户端上线: [",
-            client->sessionIndex,
-            "] ",
-            client->id,
-            '\n');
-        if (!state_.inCommandMode.load()) {
-            DEBUG_LOG("RPC-Remote-Shell > ");
-        }
+    const auto registration =
+        state_.clients.Register(request.clientId);
+    if (registration.isNew && events_.onConnected) {
+        events_.onConnected(*registration.client);
     }
-
-    return "{\"status\": \"success\", \"msg\": \"Authenticated\"}";
+    return protocol::EncodeAuthenticationResponse(true);
 }
 
 std::string RpcRequestRouter::HandleHeartbeat(
-    const std::shared_ptr<ClientState>& client) const {
-    std::string command;
-    if (client->TryDequeueCommand(command)) {
-        return "{\"status\": \"success\", \"task\": \"exec\", \"command\": \"" +
-            transportcrypto::EscapeJsonString(command) + "\"}";
+    const protocol::Request& request) {
+    const auto client =
+        state_.clients.TouchAuthenticated(request.clientId);
+    if (!client) {
+        return protocol::EncodeReauthenticate();
     }
 
-    return "{\"status\": \"success\", \"task\": \"none\"}";
+    client->asyncCommandsReady = request.asyncCommandsSupported;
+    if (!request.asyncCommandsSupported) {
+        return protocol::EncodeHeartbeatResponse(
+            std::nullopt,
+            std::nullopt);
+    }
+
+    const auto poll =
+        state_.commands.Poll(client->id, request.event);
+    if (poll.report == CommandReportDisposition::Invalid) {
+        return protocol::EncodeError("Unexpected command report");
+    }
+
+    std::optional<AsyncCommandAcknowledgment> acknowledgment;
+    if (request.event) {
+        const auto& event = *request.event;
+        if (poll.report == CommandReportDisposition::Applied &&
+            events_.onCommandEvent) {
+            events_.onCommandEvent(client->sessionIndex, event);
+        }
+        acknowledgment =
+            AsyncCommandAcknowledgment{event.taskId, event.sequence};
+    }
+
+    return protocol::EncodeHeartbeatResponse(
+        acknowledgment,
+        poll.offer);
 }
 
-std::string RpcRequestRouter::HandleResult(
-    const std::shared_ptr<ClientState>& client,
-    const std::string& request) {
-    std::string command;
-    std::string output;
-    transportcrypto::ExtractJsonStringField(request, "command", command);
-    transportcrypto::ExtractJsonStringField(request, "output", output);
-
-    if (IsForegroundClient(state_, client->id)) {
-        if (!output.empty()) {
-            DEBUG_LOG('\n', output);
-        }
-    } else {
-        DEBUG_LOG(
-            "\n[来自客户端 [",
-            client->sessionIndex,
-            "] ",
-            client->id,
-            " 的后台命令反馈]: ",
-            command);
-        DEBUG_LOG("\n[输出内容]:\n", output);
-        if (!state_.inCommandMode.load()) {
-            DEBUG_LOG("RPC-Remote-Shell > ");
-        }
+std::string RpcRequestRouter::HandleRequest(
+    const std::string& requestJson) {
+    std::string_view error;
+    const auto request =
+        protocol::DecodeRequest(requestJson, error);
+    if (!request) {
+        return protocol::EncodeError(error);
     }
-
-    client->MarkCommandCompleted();
-    return "{\"status\": \"received\"}";
-}
-
-std::string RpcRequestRouter::HandleEnvelope(
-    const std::string& encryptedEnvelope) {
-    std::string request;
-    if (!transportcrypto::DecodeTransportMessage(encryptedEnvelope, request)) {
-        return BuildErrorResponse("Invalid encrypted payload");
+    if (request->kind == protocol::RequestKind::Authenticate) {
+        return HandleAuthRequest(*request);
     }
-
-    std::string clientId;
-    std::string requestType;
-    transportcrypto::ExtractJsonStringField(request, "id", clientId);
-    transportcrypto::ExtractJsonStringField(request, "type", requestType);
-
-    if (requestType == "auth") {
-        return HandleAuthRequest(request, clientId);
-    }
-
-    if (clientId.empty()) {
-        return BuildErrorResponse("Missing client id");
-    }
-
-    const std::shared_ptr<ClientState> client = FindClientById(state_, clientId);
-    if (client == nullptr || !client->isAuthenticated.load()) {
-        return BuildErrorResponse("Unauthenticated or disconnected");
-    }
-
-    client->lastActiveTime = GetTickCount64();
-    if (requestType == "heartbeat") {
-        return HandleHeartbeat(client);
-    }
-    if (requestType == "result") {
-        return HandleResult(client, request);
-    }
-    return BuildErrorResponse("Unknown request type");
+    return HandleHeartbeat(*request);
 }

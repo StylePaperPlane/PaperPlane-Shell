@@ -1,0 +1,43 @@
+#pragma once
+
+#include <cstdint>
+#include <deque>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <thread>
+
+#include "async_command_executor.h"
+#include "async_command_types.h"
+
+class CommandTask {
+public:
+    explicit CommandTask(AsyncCommandExecutor& executor);
+    ~CommandTask();
+
+    CommandTask(const CommandTask&) = delete;
+    CommandTask& operator=(const CommandTask&) = delete;
+
+    void Offer(const AsyncCommandOffer& offer);
+    std::optional<AsyncCommandEvent> PendingEvent();
+    void Acknowledge(const AsyncCommandAcknowledgment& acknowledgment);
+    bool HasActiveTask() const;
+
+private:
+    void AppendOutput(std::string_view output);
+    std::optional<std::string> TakeInput();
+
+    AsyncCommandExecutor& executor_;
+    std::string taskId_;
+    std::uint32_t sequence_ = 0;
+    std::optional<AsyncCommandEvent> inflight_;
+    mutable std::mutex mutex_;
+    std::string pendingOutput_;
+    std::deque<std::string> pendingInput_;
+    std::uint32_t lastInputId_ = 0;
+    bool pendingTruncation_ = false;
+    bool truncated_ = false;
+    std::optional<AsyncCommandCompletion> completion_;
+    std::jthread worker_;
+};

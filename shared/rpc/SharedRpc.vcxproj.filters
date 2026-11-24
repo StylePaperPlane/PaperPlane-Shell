@@ -5,9 +5,30 @@
       <UniqueIdentifier>{6A0D4B10-0EC6-4BA7-8B55-E9813328A003}</UniqueIdentifier>
       <Extensions>cpp;c</Extensions>
     </Filter>
+    <Filter Include="Source Files\Protocol">
+      <UniqueIdentifier>{A1D0F100-0EC6-4BA7-8B55-E9813328B001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Transport">
+      <UniqueIdentifier>{B1D0F100-0EC6-4BA7-8B55-E9813328B002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Configuration">
+      <UniqueIdentifier>{C1D0F100-0EC6-4BA7-8B55-E9813328B003}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Header Files">
       <UniqueIdentifier>{6A0D4B10-0EC6-4BA7-8B55-E9813328A004}</UniqueIdentifier>
       <Extensions>h;hpp</Extensions>
+    </Filter>
+    <Filter Include="Header Files\Protocol">
+      <UniqueIdentifier>{A2D0F100-0EC6-4BA7-8B55-E9813328B004}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\Transport">
+      <UniqueIdentifier>{B2D0F100-0EC6-4BA7-8B55-E9813328B005}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\Configuration">
+      <UniqueIdentifier>{C2D0F100-0EC6-4BA7-8B55-E9813328B006}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\MIDL">
+      <UniqueIdentifier>{D2D0F100-0EC6-4BA7-8B55-E9813328B007}</UniqueIdentifier>
     </Filter>
     <Filter Include="Protocol Definitions">
       <UniqueIdentifier>{6A0D4B10-0EC6-4BA7-8B55-E9813328A005}</UniqueIdentifier>
@@ -15,22 +36,37 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="async_command_protocol.cpp">
+      <Filter>Source Files\Protocol</Filter>
+    </ClCompile>
     <ClCompile Include="rpc_client_config.cpp">
-      <Filter>Source Files</Filter>
+      <Filter>Source Files\Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="transport_crypto.cpp">
+      <Filter>Source Files\Transport</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="async_command_protocol.h">
+      <Filter>Header Files\Protocol</Filter>
+    </ClInclude>
+    <ClInclude Include="async_command_types.h">
+      <Filter>Header Files\Protocol</Filter>
+    </ClInclude>
     <ClInclude Include="message.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\MIDL</Filter>
     </ClInclude>
     <ClInclude Include="rpc_client_config.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\Configuration</Filter>
     </ClInclude>
     <ClInclude Include="transport_config.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\Transport</Filter>
     </ClInclude>
     <ClInclude Include="transport_crypto.h">
-      <Filter>Header Files</Filter>
+      <Filter>Header Files\Transport</Filter>
+    </ClInclude>
+    <ClInclude Include="wire_json.h">
+      <Filter>Header Files\Transport</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

@@ -5,9 +5,10 @@
 
 #include <string>
 
+#include "command_task.h"
 #include "rpc_client_config.h"
 
-class PersistentCmd;
+class AsyncCommandExecutor;
 
 enum class HeartbeatResult {
     Ready,
@@ -17,9 +18,7 @@ enum class HeartbeatResult {
 
 class RpcSessionClient {
 public:
-    RpcSessionClient(
-        const RpcClientConfig& config,
-        PersistentCmd& shell);
+    RpcSessionClient(const RpcClientConfig& config, AsyncCommandExecutor& executor);
     ~RpcSessionClient();
 
     RpcSessionClient(const RpcSessionClient&) = delete;
@@ -28,9 +27,11 @@ public:
     bool Open();
     bool Authenticate();
     HeartbeatResult Heartbeat();
+    DWORD HeartbeatIntervalMs() const;
 
 private:
     RPC_BINDING_HANDLE binding_ = nullptr;
-    PersistentCmd& shell_;
+    CommandTask commandTask_;
     std::string clientId_;
+    RpcClientConfig config_{};
 };

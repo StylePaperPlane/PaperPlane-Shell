@@ -152,7 +152,11 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="..\shared\diagnostics\console_output.h" />
     <ClInclude Include="..\shared\diagnostics\diag_log.h" />
+    <ClInclude Include="..\shared\rpc\async_command_types.h" />
+    <ClInclude Include="..\shared\rpc\async_command_protocol.h" />
+    <ClInclude Include="..\shared\rpc\wire_json.h" />
     <ClInclude Include="..\shared\crypto\aes.h" />
     <ClInclude Include="..\shared\crypto\aes_core.h" />
     <ClInclude Include="..\shared\crypto\aes_tables.h" />
@@ -162,7 +166,15 @@
     <ClInclude Include="..\shared\rpc\transport_crypto.h" />
     <ClInclude Include="include\framework.h" />
     <ClInclude Include="include\pch.h" />
+    <ClInclude Include="include\async_command_executor.h" />
+    <ClInclude Include="include\command_task.h" />
+    <ClInclude Include="include\current_token_shell_launcher.h" />
+    <ClInclude Include="include\elevated_shell_launcher.h" />
+    <ClInclude Include="include\privileged_shell_process.h" />
     <ClInclude Include="include\persistent_cmd.h" />
+    <ClInclude Include="include\shell_process_launcher.h" />
+    <ClInclude Include="include\shell_protocol.h" />
+    <ClInclude Include="include\shell_stream_decoder.h" />
     <ClInclude Include="include\privilege.h" />
     <ClInclude Include="include\rpc_agent.h" />
     <ClInclude Include="include\rpc_session_client.h" />
@@ -176,7 +188,13 @@
   <ItemGroup>
     <ClCompile Include="..\shared\rpc\message_c.c" />
     <ClCompile Include="src\dllmain.cpp" />
+    <ClCompile Include="src\command_task.cpp" />
+    <ClCompile Include="src\current_token_shell_launcher.cpp" />
+    <ClCompile Include="src\elevated_shell_launcher.cpp" />
+    <ClCompile Include="src\privileged_shell_process.cpp" />
     <ClCompile Include="src\persistent_cmd.cpp" />
+    <ClCompile Include="src\shell_protocol.cpp" />
+    <ClCompile Include="src\shell_stream_decoder.cpp" />
     <ClCompile Include="src\privilege.cpp" />
     <ClCompile Include="src\rpc_agent.cpp" />
     <ClCompile Include="src\rpc_session_client.cpp" />

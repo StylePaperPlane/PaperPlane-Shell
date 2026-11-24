@@ -14,6 +14,9 @@
     <Filter Include="头文件\UAC">
       <UniqueIdentifier>{4F906E27-4E64-4A93-A14F-3F276D80766D}</UniqueIdentifier>
     </Filter>
+    <Filter Include="头文件\Configuration">
+      <UniqueIdentifier>{5F906E27-4E64-4A93-A14F-3F276D80766E}</UniqueIdentifier>
+    </Filter>
     <Filter Include="头文件\Diagnostics">
       <UniqueIdentifier>{6A127E31-3C69-4B2B-97C8-A5A57066E66E}</UniqueIdentifier>
     </Filter>
@@ -30,6 +33,9 @@
     <Filter Include="源文件\UAC">
       <UniqueIdentifier>{75D8FE89-6189-4E70-9B70-6A81D9B31AB7}</UniqueIdentifier>
     </Filter>
+    <Filter Include="源文件\Configuration">
+      <UniqueIdentifier>{85D8FE89-6189-4E70-9B70-6A81D9B31AB8}</UniqueIdentifier>
+    </Filter>
     <Filter Include="源文件\入口">
       <UniqueIdentifier>{24007DBD-5F3A-4300-8C76-26DE6D64D539}</UniqueIdentifier>
     </Filter>
@@ -39,7 +45,7 @@
       <Filter>头文件\Bootstrap</Filter>
     </ClInclude>
     <ClInclude Include="include\crypto_options.h">
-      <Filter>头文件</Filter>
+      <Filter>头文件\Configuration</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\diagnostics\diag_log.h">
       <Filter>头文件\Diagnostics</Filter>
@@ -54,7 +60,7 @@
       <Filter>头文件\UAC</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\rpc\rpc_client_config.h">
-      <Filter>头文件</Filter>
+      <Filter>头文件\Configuration</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -62,7 +68,7 @@
       <Filter>源文件\Bootstrap</Filter>
     </ClCompile>
     <ClCompile Include="src\crypto_options.cpp">
-      <Filter>源文件\入口</Filter>
+      <Filter>源文件\Configuration</Filter>
     </ClCompile>
     <ClCompile Include="src\injector.cpp">
       <Filter>源文件\Inject</Filter>

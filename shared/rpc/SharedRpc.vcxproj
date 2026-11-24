@@ -105,13 +105,18 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="async_command_protocol.cpp" />
     <ClCompile Include="rpc_client_config.cpp" />
+    <ClCompile Include="transport_crypto.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="async_command_protocol.h" />
+    <ClInclude Include="async_command_types.h" />
     <ClInclude Include="message.h" />
     <ClInclude Include="rpc_client_config.h" />
     <ClInclude Include="transport_config.h" />
     <ClInclude Include="transport_crypto.h" />
+    <ClInclude Include="wire_json.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="message.afc" />
