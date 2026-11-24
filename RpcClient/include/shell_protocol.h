@@ -13,9 +13,14 @@ struct ShellCompletionLine {
 };
 
 std::string CreateShellPromptToken(std::uint32_t processId);
+std::string CreateShellInstanceId(std::uint32_t processId);
 std::string BuildShellPromptCommand(std::string_view promptToken);
 std::string BuildShellCommandLine(
     std::string_view command,
+    std::string_view promptToken);
+std::string BuildShellDirectoryProbeCommand(std::string_view path);
+std::string BuildShellDirectoryReadyCommand(
+    std::string_view path,
     std::string_view promptToken);
 std::string BuildShellMarker(std::string_view taskId);
 std::string BuildShellMarkerCommand(std::string_view marker);

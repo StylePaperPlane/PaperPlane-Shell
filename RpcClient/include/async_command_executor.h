@@ -22,6 +22,10 @@ class AsyncCommandExecutor {
 public:
     virtual ~AsyncCommandExecutor() = default;
 
+    // Returns the latest execution-layer view. The generation and instance ID
+    // let the session owner reject late reports from a previous shell.
+    virtual AsyncShellDirectory ShellDirectory() const = 0;
+
     virtual AsyncCommandCompletion Run(
         const AsyncCommandInvocation& invocation,
         std::stop_token stop,

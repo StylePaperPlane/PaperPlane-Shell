@@ -1,33 +1,21 @@
 #include "pch.h"
 #include "persistent_cmd.h"
 
-#include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <string>
-#include <string_view>
+#include <utility>
 
-#include "elevated_shell_launcher.h"
-#include "privileged_shell_process.h"
+#include "internal/shell_command_runner.h"
+#include "internal/shell_directory_probe.h"
+#include "internal/shell_process_session.h"
 #include "shell_protocol.h"
-#include "shell_stream_decoder.h"
-
-namespace {
-
-constexpr DWORD kPollIntervalMs = 25;
-constexpr DWORD kReadBufferSize = 4096;
-
-AsyncCommandCompletion StopShell(
-    PrivilegedShellProcess& process,
-    AsyncCommandCompletion result) {
-    process.Stop();
-    return result;
-}
-
-}  // namespace
 
 PersistentCmd::PersistentCmd()
-    : launcher_(std::make_unique<ElevatedShellLauncher>()),
-      process_(std::make_unique<PrivilegedShellProcess>(*launcher_)) {}
+    : shell_(std::make_unique<ShellProcessSession>()),
+      directoryProbe_(std::make_unique<ShellDirectoryProbe>()),
+      commandRunner_(
+          std::make_unique<ShellCommandRunner>(*shell_)) {}
 
 PersistentCmd::~PersistentCmd() {
     Cleanup();
@@ -35,58 +23,59 @@ PersistentCmd::~PersistentCmd() {
 
 bool PersistentCmd::Init() {
     Cleanup();
-    if (!process_->Start()) {
-        return false;
+
+    ++shellGeneration_;
+    shellInstanceId_ =
+        CreateShellInstanceId(GetCurrentProcessId());
+    {
+        const std::lock_guard lock(directoryMutex_);
+        shellDirectory_ = {
+            shellGeneration_,
+            shellInstanceId_,
+            {}};
     }
 
-    promptToken_ = CreateShellPromptToken(GetCurrentProcessId());
-    if (!WriteInputLine(BuildShellPromptCommand(promptToken_))) {
+    if (!directoryProbe_->Prepare() || !shell_->Start()) {
         Cleanup();
         return false;
+    }
+    if (!RefreshDirectoryState()) {
+        // A live shell with an unknown directory is still useful. Keep the
+        // session and report the unknown state rather than freezing startup.
+        SetDirectoryPath({});
     }
     return true;
 }
 
+AsyncShellDirectory PersistentCmd::ShellDirectory() const {
+    const std::lock_guard lock(directoryMutex_);
+    return shellDirectory_;
+}
+
 bool PersistentCmd::EnsureShell() {
     DWORD exitCode = 0;
-    if (process_->IsRunning(&exitCode)) {
+    if (shell_->IsRunning(&exitCode) && shell_->IsReady()) {
         return true;
     }
-    process_->Stop();
+    shell_->Stop();
     return Init();
 }
 
-bool PersistentCmd::WaitForReady() {
-    if (promptToken_.empty()) {
+bool PersistentCmd::RefreshDirectoryState() {
+    std::string directory;
+    if (!directoryProbe_->Refresh(*shell_, directory)) {
+        SetDirectoryPath({});
         return false;
     }
-
-    const ULONGLONG deadline = GetTickCount64() + 5000;
-    std::string output;
-    output.swap(pendingRead_);
-    while (GetTickCount64() < deadline) {
-        const auto prompt = FindShellToken(output, promptToken_);
-        if (prompt) {
-            pendingRead_ = output.substr(*prompt + promptToken_.size());
-            return true;
-        }
-
-        const ShellReadResult readResult =
-            process_->Read(output, kReadBufferSize);
-        if (readResult == ShellReadResult::Closed ||
-            readResult == ShellReadResult::Error) {
-            return false;
-        }
-        if (!process_->IsRunning()) {
-            return false;
-        }
-        Sleep(kPollIntervalMs);
-    }
-    return false;
+    SetDirectoryPath(std::move(directory));
+    return true;
 }
 
-bool PersistentCmd::WriteInputLine(std::string_view text) {
-    return process_->WriteLine(text);
+void PersistentCmd::SetDirectoryPath(std::string path) {
+    const std::lock_guard lock(directoryMutex_);
+    shellDirectory_.generation = shellGeneration_;
+    shellDirectory_.instanceId = shellInstanceId_;
+    shellDirectory_.workingDirectory = std::move(path);
 }
 
 AsyncCommandCompletion PersistentCmd::Run(
@@ -98,160 +87,27 @@ AsyncCommandCompletion PersistentCmd::Run(
         return {"cancelled", std::nullopt};
     }
     if (!EnsureShell()) {
-        return {"startup_failed", std::nullopt, process_->LastErrorValue()};
-    }
-    if (!WaitForReady()) {
-        return {"shell_not_ready", std::nullopt, process_->LastErrorValue()};
-    }
-
-    const std::string marker = BuildShellMarker(invocation.taskId);
-    if (!WriteInputLine(
-            BuildShellCommandLine(invocation.command, promptToken_))) {
-        return {"input_failed", std::nullopt, process_->LastErrorValue()};
+        return {
+            "startup_failed",
+            std::nullopt,
+            shell_->LastErrorValue()};
     }
 
-    const ULONGLONG start = GetTickCount64();
-    const ULONGLONG timeoutMs =
-        1000ULL * invocation.timeoutSeconds.value_or(0);
-    ShellStreamDecoder decoder;
-    std::string raw;
-    bool eof = false;
-    bool markerSent = false;
-
-    while (true) {
-        if (stop.stop_requested()) {
-            return StopShell(*process_, {"cancelled", std::nullopt});
-        }
-        if (timeoutMs != 0 &&
-            GetTickCount64() - start >= timeoutMs) {
-            return StopShell(*process_, {"timed_out", std::nullopt});
-        }
-
-        if (takeInput) {
-            if (auto input = takeInput()) {
-                if (!WriteInputLine(*input)) {
-                    return StopShell(
-                        *process_,
-                        {"input_failed",
-                            std::nullopt,
-                            process_->LastErrorValue()});
-                }
-            }
-        }
-
-        if (!eof) {
-            const ShellReadResult readResult =
-                process_->Read(raw, kReadBufferSize);
-            if (readResult == ShellReadResult::Closed) {
-                eof = true;
-            } else if (readResult == ShellReadResult::Error) {
-                return StopShell(
-                    *process_,
-                    {"read_failed",
-                        std::nullopt,
-                        process_->LastErrorValue()});
-            }
-        }
-
-        if (!markerSent && !eof) {
-            const auto prompt = FindShellToken(raw, promptToken_);
-            if (prompt) {
-                if (!decoder.Append(
-                        std::string_view(raw).substr(0, *prompt),
-                        onOutput) ||
-                    !decoder.Complete(onOutput)) {
-                    return StopShell(
-                        *process_,
-                        {"invalid_output",
-                            std::nullopt,
-                            ERROR_NO_UNICODE_TRANSLATION});
-                }
-                raw.erase(0, *prompt + promptToken_.size());
-                if (!WriteInputLine(BuildShellMarkerCommand(marker))) {
-                    return StopShell(
-                        *process_,
-                        {"input_failed",
-                            std::nullopt,
-                            process_->LastErrorValue()});
-                }
-                markerSent = true;
-            } else {
-                const std::size_t safeLength =
-                    raw.size() -
-                    PendingShellTokenPrefixLength(raw, promptToken_);
-                if (safeLength != 0) {
-                    if (!decoder.Append(
-                            std::string_view(raw).substr(0, safeLength),
-                            onOutput)) {
-                        return StopShell(
-                            *process_,
-                            {"invalid_output",
-                                std::nullopt,
-                                ERROR_NO_UNICODE_TRANSLATION});
-                    }
-                    raw.erase(0, safeLength);
-                }
-            }
-        }
-
-        if (markerSent) {
-            const auto completion =
-                ParseShellCompletionLine(raw, marker);
-            if (completion) {
-                if (!decoder.Append(
-                        std::string_view(raw).substr(
-                            0,
-                            completion->markerPosition),
-                        onOutput) ||
-                    !decoder.Complete(onOutput)) {
-                    return StopShell(
-                        *process_,
-                        {"invalid_output",
-                            std::nullopt,
-                            ERROR_NO_UNICODE_TRANSLATION});
-                }
-                pendingRead_.append(raw.substr(completion->consumed));
-                return {"succeeded", completion->exitCode};
-            }
-        }
-
-        if (!process_->IsRunning()) {
-            eof = true;
-        }
-
-        if (eof) {
-            if (!raw.empty()) {
-                if (!decoder.Append(raw, onOutput) ||
-                    !decoder.Complete(onOutput)) {
-                    process_->Stop();
-                    return {"invalid_output",
-                        std::nullopt,
-                        ERROR_NO_UNICODE_TRANSLATION};
-                }
-            } else if (!decoder.Complete(onOutput)) {
-                process_->Stop();
-                return {"invalid_output",
-                    std::nullopt,
-                    ERROR_NO_UNICODE_TRANSLATION};
-            }
-
-            DWORD exitCode = 0;
-            const bool gotExitCode = process_->ExitCode(exitCode);
-            process_->Stop();
-            return {
-                "shell_exited",
-                gotExitCode
-                    ? std::optional<std::uint32_t>(exitCode)
-                    : std::nullopt,
-                gotExitCode ? 0 : GetLastError()};
-        }
-
-        Sleep(kPollIntervalMs);
+    auto completion = commandRunner_->Run(
+        invocation,
+        stop,
+        onOutput,
+        takeInput);
+    if (shell_->IsRunning()) {
+        RefreshDirectoryState();
+    } else {
+        SetDirectoryPath({});
     }
+    return completion;
 }
 
 void PersistentCmd::Cleanup() {
-    process_->Stop();
-    promptToken_.clear();
-    pendingRead_.clear();
+    shell_->Stop();
+    SetDirectoryPath({});
+    directoryProbe_->Cleanup();
 }

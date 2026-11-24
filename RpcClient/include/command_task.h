@@ -21,6 +21,7 @@ public:
 
     void Offer(const AsyncCommandOffer& offer);
     std::optional<AsyncCommandEvent> PendingEvent();
+    AsyncShellDirectory ShellDirectory() const;
     void Acknowledge(const AsyncCommandAcknowledgment& acknowledgment);
     bool HasActiveTask() const;
 

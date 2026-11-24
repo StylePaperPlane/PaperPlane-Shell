@@ -1,13 +1,15 @@
 #pragma once
 
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 
 #include "async_command_executor.h"
 
-class PrivilegedShellProcess;
-class ShellProcessLauncher;
+class ShellCommandRunner;
+class ShellDirectoryProbe;
+class ShellProcessSession;
 
 class PersistentCmd final : public AsyncCommandExecutor {
 public:
@@ -18,6 +20,7 @@ public:
     PersistentCmd& operator=(const PersistentCmd&) = delete;
 
     bool Init();
+    AsyncShellDirectory ShellDirectory() const override;
     AsyncCommandCompletion Run(
         const AsyncCommandInvocation& invocation,
         std::stop_token stop,
@@ -27,11 +30,14 @@ public:
 
 private:
     bool EnsureShell();
-    bool WaitForReady();
-    bool WriteInputLine(std::string_view text);
+    bool RefreshDirectoryState();
+    void SetDirectoryPath(std::string path);
 
-    std::unique_ptr<ShellProcessLauncher> launcher_;
-    std::unique_ptr<PrivilegedShellProcess> process_;
-    std::string promptToken_;
-    std::string pendingRead_;
+    std::unique_ptr<ShellProcessSession> shell_;
+    std::unique_ptr<ShellDirectoryProbe> directoryProbe_;
+    std::unique_ptr<ShellCommandRunner> commandRunner_;
+    std::uint64_t shellGeneration_ = 0;
+    std::string shellInstanceId_;
+    mutable std::mutex directoryMutex_;
+    AsyncShellDirectory shellDirectory_;
 };

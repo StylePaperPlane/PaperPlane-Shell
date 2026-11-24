@@ -8,6 +8,16 @@
 inline constexpr std::size_t kAsyncCommandOutputBufferLimit = 64 * 1024;
 inline constexpr std::size_t kAsyncCommandMaxLength = 8 * 1024;
 inline constexpr std::size_t kAsyncCommandInputMaxLength = 4 * 1024;
+inline constexpr std::size_t kShellInstanceIdMaxLength = 64;
+inline constexpr std::size_t kShellWorkingDirectoryMaxLength = 32 * 1024;
+
+// Session state reported by the process that actually owns the persistent
+// shell. An empty workingDirectory means the directory is not currently known.
+struct AsyncShellDirectory {
+    std::uint64_t generation = 0;
+    std::string instanceId;
+    std::string workingDirectory;
+};
 
 struct AsyncCommandInput {
     std::uint32_t id = 0;

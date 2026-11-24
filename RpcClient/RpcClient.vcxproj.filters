@@ -131,6 +131,15 @@
     <ClInclude Include="include\persistent_cmd.h">
       <Filter>头文件\Shell\Process</Filter>
     </ClInclude>
+    <ClInclude Include="src\internal\shell_command_runner.h">
+      <Filter>头文件\Shell\Process</Filter>
+    </ClInclude>
+    <ClInclude Include="src\internal\shell_directory_probe.h">
+      <Filter>头文件\Shell\Process</Filter>
+    </ClInclude>
+    <ClInclude Include="src\internal\shell_process_session.h">
+      <Filter>头文件\Shell\Process</Filter>
+    </ClInclude>
     <ClInclude Include="include\shell_process_launcher.h">
       <Filter>头文件\Shell\Process</Filter>
     </ClInclude>
@@ -179,6 +188,15 @@
       <Filter>源文件\入口</Filter>
     </ClCompile>
     <ClCompile Include="src\persistent_cmd.cpp">
+      <Filter>源文件\Shell\Process</Filter>
+    </ClCompile>
+    <ClCompile Include="src\internal\shell_command_runner.cpp">
+      <Filter>源文件\Shell\Process</Filter>
+    </ClCompile>
+    <ClCompile Include="src\internal\shell_directory_probe.cpp">
+      <Filter>源文件\Shell\Process</Filter>
+    </ClCompile>
+    <ClCompile Include="src\internal\shell_process_session.cpp">
       <Filter>源文件\Shell\Process</Filter>
     </ClCompile>
     <ClCompile Include="src\privileged_shell_process.cpp">

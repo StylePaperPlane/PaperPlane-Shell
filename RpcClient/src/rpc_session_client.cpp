@@ -153,7 +153,8 @@ HeartbeatResult RpcSessionClient::Heartbeat() {
         binding_,
         async_command_protocol::EncodeHeartbeatRequest(
             clientId_,
-            commandTask_.PendingEvent()));
+            commandTask_.PendingEvent(),
+            commandTask_.ShellDirectory()));
     if (!reply.json) {
         return HeartbeatResult::Retry;
     }

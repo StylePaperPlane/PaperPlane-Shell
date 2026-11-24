@@ -5,6 +5,7 @@
 #include <iostream>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 #include "async_command_executor.h"
@@ -12,6 +13,11 @@
 #include "command_registry.h"
 #include "command_task.h"
 #include "console_command.h"
+#include "console_renderer.h"
+#include "client_state.h"
+#include "pipe_client.h"
+#include "pipe_server.h"
+#include "rpc_server_core.h"
 #include "shell_protocol.h"
 #include "shell_stream_decoder.h"
 #include "transport_crypto.h"
@@ -19,6 +25,11 @@
 
 using namespace std::chrono_literals;
 namespace protocol = async_command_protocol;
+
+// Core and both IPC adapters must share one definition of the public contract.
+static_assert(std::is_base_of_v<ServerControl, RpcServerCore>);
+static_assert(std::is_base_of_v<ServerControl, server_ipc::PipeClient>);
+static_assert(std::is_constructible_v<server_ipc::PipeServer, RpcServerCore&>);
 
 namespace {
 
@@ -60,6 +71,10 @@ std::optional<AsyncCommandEvent> WaitForCompletion(
 
 class FakeExecutor final : public AsyncCommandExecutor {
 public:
+    AsyncShellDirectory ShellDirectory() const override {
+        return {1, "fake-shell", "C:\\Work"};
+    }
+
     AsyncCommandCompletion Run(
         const AsyncCommandInvocation& invocation,
         std::stop_token stop,
@@ -132,6 +147,25 @@ void CheckProtocol() {
             response->offer->input->text == offer.input->text,
         "offer round trip");
 
+    const AsyncShellDirectory directory{
+        7,
+        "shell-instance-7",
+        "C:\\Work\\Output"};
+    const auto statefulRequest = protocol::DecodeRequest(
+        protocol::EncodeHeartbeatRequest(
+            "report",
+            std::nullopt,
+            directory),
+        error);
+    Check(statefulRequest &&
+            statefulRequest->directory &&
+            statefulRequest->directory->generation == 7 &&
+            statefulRequest->directory->instanceId ==
+                directory.instanceId &&
+            statefulRequest->directory->workingDirectory ==
+                directory.workingDirectory,
+        "shell directory heartbeat round trip");
+
     const auto malformed = protocol::DecodeRequest(
         R"({"type":"heartbeat","id":"client","protocol":"async-command-v1","task_id":"job","sequence":"2","report":"output"})",
         error);
@@ -180,6 +214,15 @@ void CheckShellProtocol() {
         BuildShellCommandLine("echo hello", prompt);
     Check(command.find("echo hello & prompt ") != std::string::npos,
         "shell command resets prompt");
+
+    const std::string directoryCommand =
+        BuildShellDirectoryReadyCommand(
+            "C:\\Temp\\probe.txt",
+            prompt);
+    Check(directoryCommand.find(
+              "cd > \"C:\\Temp\\probe.txt\"") != std::string::npos &&
+            directoryCommand.find("& prompt ") != std::string::npos,
+        "shell directory probe has its own synchronization prompt");
 
     const std::string marker = BuildShellMarker("task-9");
     const std::string output =
@@ -402,6 +445,70 @@ void CheckRegistry() {
         "registry final status");
 }
 
+void CheckSessionDirectoryState() {
+    ClientState state;
+    Check(state.ApplyShellDirectory(
+              {1, "shell-one", "C:\\Work"}),
+        "initial shell directory accepted");
+
+    Check(!state.ApplyShellDirectory(
+              {0, "shell-one", "C:\\Ignored"}),
+        "generation zero rejected");
+    Check(!state.ApplyShellDirectory(
+              {1, "shell-two", "C:\\Stale"}),
+        "different instance with same generation rejected");
+    Check(state.ShellDirectory().workingDirectory == "C:\\Work",
+        "stale instance did not overwrite directory");
+
+    Check(state.ApplyShellDirectory(
+              {1, "shell-one", "C:\\Work\\Next"}),
+        "same shell instance updates directory");
+    Check(state.ApplyShellDirectory(
+              {2, "shell-two", "C:\\Restarted"}),
+        "higher shell generation accepted");
+    Check(!state.ApplyShellDirectory(
+              {1, "shell-one", "C:\\Late"}),
+        "late previous generation rejected");
+    Check(state.ShellDirectory().workingDirectory == "C:\\Restarted",
+        "new shell directory retained");
+
+    Check(state.ApplyShellDirectory(
+              {2, "shell-two", {}}),
+        "current shell can explicitly invalidate its directory");
+    Check(state.ShellDirectory().workingDirectory.empty(),
+        "invalidated directory is reported as unknown");
+}
+
+void CheckPromptRendering() {
+    ServerClientSnapshot client;
+    client.id = "DESKTOP-TEST_1234";
+    client.authenticated = true;
+    client.asyncCommandsReady = true;
+
+    const auto unknown = server_console::FormatShellPrompt(client);
+    Check(unknown.find(
+              "\x1b[93m(DESKTOP-TEST_1234)\x1b[0m "
+              "\x1b[92m路径未知>\x1b[0m") != std::string::npos &&
+            unknown.find("\x1b[92m") != std::string::npos &&
+            unknown.find("\x1b[0m") != std::string::npos,
+        "unknown directory uses colored explicit unknown prompt");
+
+    client.shellDirectory = {
+        2,
+        "shell-two",
+        "C:\\Windows>"};
+    const auto known = server_console::FormatShellPrompt(client);
+    Check(known.find(
+              "\x1b[93m(DESKTOP-TEST_1234)\x1b[0m "
+              "\x1b[92mC:\\Windows>>\x1b[0m") != std::string::npos,
+        "directory text is data, not inferred prompt input");
+
+    client.authenticated = false;
+    Check(server_console::FormatShellPrompt(client).find("路径未知>") !=
+            std::string::npos,
+        "offline session invalidates displayed directory");
+}
+
 }  // namespace
 
 int main() {
@@ -410,11 +517,14 @@ int main() {
     CheckShellStreamDecoder();
     CheckConsoleParser();
     CheckProtocol();
+    CheckSessionDirectoryState();
+    CheckPromptRendering();
     CheckTaskAckReplay();
     CheckInputIdempotence();
     CheckRegistry();
     std::cout << "PASS: mandatory wire encryption, shell protocol, stream decoder, "
-                 "console parser, "
+                 "console parser, prompt rendering, "
+                 "session directory generations, "
                  "async command protocol, ACK replay, input idempotence, "
                  "registry sequencing, and completion.\n";
 }

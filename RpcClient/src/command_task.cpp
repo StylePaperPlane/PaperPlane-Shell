@@ -77,6 +77,10 @@ void CommandTask::Offer(const AsyncCommandOffer& offer) {
     }
 }
 
+AsyncShellDirectory CommandTask::ShellDirectory() const {
+    return executor_.ShellDirectory();
+}
+
 std::optional<std::string> CommandTask::TakeInput() {
     const std::lock_guard lock(mutex_);
     if (pendingInput_.empty()) {

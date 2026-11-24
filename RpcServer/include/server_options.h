@@ -1,9 +1,10 @@
 #pragma once
 
 #include <string>
+#include "pipe_config.h"
 
 struct ServerOptions {
-    std::string endpoint;
+    std::string pipeName = server_ipc::kDefaultPipeName;
     bool showHelp = false;
 };
 

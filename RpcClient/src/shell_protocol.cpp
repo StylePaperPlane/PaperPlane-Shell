@@ -1,10 +1,58 @@
 #include "shell_protocol.h"
 
 #include <algorithm>
+#include <atomic>
 #include <charconv>
+#include <chrono>
+#include <cstdio>
+#include <random>
+
+namespace {
+
+std::uint64_t NextShellControlId() {
+    static std::atomic<std::uint64_t> counter{0};
+    static const std::uint64_t processEntropy =
+        static_cast<std::uint64_t>(std::random_device{}()) ^
+        static_cast<std::uint64_t>(
+            std::chrono::steady_clock::now().time_since_epoch().count());
+    return processEntropy ^ (++counter * 0x9E3779B97F4A7C15ULL);
+}
+
+std::string ControlSuffix() {
+    char text[32] = {};
+    std::snprintf(
+        text,
+        sizeof(text),
+        "%016llx",
+        static_cast<unsigned long long>(NextShellControlId()));
+    return text;
+}
+
+std::string QuoteShellPath(std::string_view path) {
+    std::string quoted;
+    quoted.reserve(path.size() + 2);
+    quoted.push_back('"');
+    for (const char character : path) {
+        // Percent expansion happens inside quotes. Doubling preserves literal
+        // percent signs in uncommon temporary-directory names.
+        if (character == '%') {
+            quoted.push_back('%');
+        }
+        quoted.push_back(character);
+    }
+    quoted.push_back('"');
+    return quoted;
+}
+
+}  // namespace
 
 std::string CreateShellPromptToken(std::uint32_t processId) {
-    return "__RPC_SHELL_" + std::to_string(processId) + "_PROMPT__>";
+    return "__RPC_SHELL_" + std::to_string(processId) + "_" +
+        ControlSuffix() + "_PROMPT__>";
+}
+
+std::string CreateShellInstanceId(std::uint32_t processId) {
+    return std::to_string(processId) + "-" + ControlSuffix();
 }
 
 std::string BuildShellPromptCommand(std::string_view promptToken) {
@@ -17,6 +65,18 @@ std::string BuildShellCommandLine(
     std::string_view command,
     std::string_view promptToken) {
     return std::string(command) +
+        " & " +
+        BuildShellPromptCommand(promptToken);
+}
+
+std::string BuildShellDirectoryProbeCommand(std::string_view path) {
+    return "cd > " + QuoteShellPath(path);
+}
+
+std::string BuildShellDirectoryReadyCommand(
+    std::string_view path,
+    std::string_view promptToken) {
+    return BuildShellDirectoryProbeCommand(path) +
         " & " +
         BuildShellPromptCommand(promptToken);
 }

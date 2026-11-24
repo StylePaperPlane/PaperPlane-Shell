@@ -5,9 +5,12 @@
 - `shared/crypto` (`SharedCrypto`): independent static library for AES primitives.
 - `shared/rpc` (`SharedRpc`): transport configuration, RPC client configuration, configuration hand-off, the MIDL contract, and the asynchronous command protocol.
 - `RpcClient`: compiles the generated client stub (`message_c.c`) directly into the injected DLL.
-- `RpcServer`: compiles the generated server stub (`message_s.c`) directly into the server executable.
+- `RpcServerCoreLib`: compiles the generated server stub (`message_s.c`) into the reusable Core static library.
 - `RpcClient`: injected RPC agent. It reads connection settings from the injector and owns the privileged persistent shell, asynchronous output pump, ACK replay, and input queue.
-- `RpcServer`: RPC listener, request router, client registry, and console UI.
+- `shared/control`: the single definition of the public control and event contracts; Core-local copies have been removed.
+- `shared/ipc` (`ServerIpc`): Named Pipe client/server adapters, framing, and event delivery. Included in the solution for all configurations.
+- `RpcServerCore`: `Core.exe` composition root containing process options, console lifetime, and the local IPC server adapter.
+- `RpcServer`: `Host.exe` console frontend; connects through `ServerIpc` without linking the Core implementation.
 - `Crypto`: loader/elevation entry point, API resolution, and process injection.
 - `third_party/uac`: UAC reference implementation and AppInfo RPC stubs.
 - `decrypt`: diagnostic/decryption utilities.
@@ -17,11 +20,17 @@
 Connection settings are required command-line arguments. No server address or
 port is compiled into the binaries.
 
-Start the server:
+Start Core, then Host in another terminal:
 
 ```text
-RpcServer.exe --endpoint 8888
+Core.exe --endpoint 8888
+Host.exe
 ```
+
+Both processes default to the local pipe `RpcInjection.Core.v1`; use the same
+`--pipe <name>` on both for a separate instance. Exiting Host leaves Core and its
+connections, sessions, and tasks running. Future WinUI frontends can use the same
+IPC client and public contracts. The existing remote RPC protocol is unchanged.
 
 Inject the client:
 
@@ -74,6 +83,14 @@ timeouts and cancellation, and accepts additional stdin text through `send`.
 The shell process is restarted through the unchanged privilege entry point
 after cancellation or timeout.
 
+The focused client reports its persistent `cmd.exe` working directory as part
+of the session snapshot. It uses a private, synchronized probe outside command
+stdout, so batched, partial, unterminated, or prompt-looking output cannot be
+mistaken for a directory change. The Host redraws the prompt from saved session
+state in light cyan; `路径未知>` is shown until the execution layer confirms a
+directory. Shell instance generations prevent a late report from a previous
+process from overwriting the current session.
+
 The focused regression can be built without running it:
 
 ```powershell
@@ -85,9 +102,35 @@ checks.
 
 ## Build
 
-Open `RpcInjection.sln` and build the desired x64 or Win32 configuration.
-Project references keep the shared libraries ahead of their consumers. Build
-outputs remain under `artifacts/`.
+Open `RpcInjection.sln` and build the desired x64 or x86 solution configuration
+(x86 maps to Win32 projects).
+Project references keep the shared libraries ahead of their consumers.
+
+Generated outputs are separated by deployment role:
+
+`Directory.Build.props` anchors output paths to this repository root, including
+when a project is built directly. The x64 binary directories are:
+
+- `artifacts/bin/x64/Debug/client/` and `artifacts/bin/x64/Release/client/`: `Crypto.exe`, `RpcClient.dll`.
+- `artifacts/bin/x64/Debug/server/` and `artifacts/bin/x64/Release/server/`: `Host.exe`, `Core.exe`.
+
+```text
+artifacts/bin/<platform>/<configuration>/client/
+    Crypto.exe
+    RpcClient.dll
+
+artifacts/bin/<platform>/<configuration>/server/
+    Host.exe
+    Core.exe
+
+artifacts/lib/<platform>/<configuration>/shared/
+    SharedCrypto.lib
+    SharedRpc.lib
+    ServerIpc.lib
+
+artifacts/lib/<platform>/<configuration>/server/
+    RpcServerCoreLib.lib
+```
 
 `Release|x64` uses the custom LLVM toolchain at
 `D:\LLVM\llvm-project-main\cmake-build-release`: `clang-cl`, `lld-link`,

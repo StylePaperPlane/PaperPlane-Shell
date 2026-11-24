@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="头文件">
+      <UniqueIdentifier>{5F01E68F-4699-44D0-8D48-54D08A84D101}</UniqueIdentifier>
+      <Extensions>h;hpp</Extensions>
+    </Filter>
+    <Filter Include="头文件\公共接口">
+      <UniqueIdentifier>{5F01E68F-4699-44D0-8D48-54D08A84D102}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\内部实现">
+      <UniqueIdentifier>{5F01E68F-4699-44D0-8D48-54D08A84D103}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件">
+      <UniqueIdentifier>{5F01E68F-4699-44D0-8D48-54D08A84D104}</UniqueIdentifier>
+      <Extensions>cpp;c</Extensions>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="include\pipe_client.h">
+      <Filter>头文件\公共接口</Filter>
+    </ClInclude>
+    <ClInclude Include="include\pipe_server.h">
+      <Filter>头文件\公共接口</Filter>
+    </ClInclude>
+    <ClInclude Include="include\pipe_config.h">
+      <Filter>头文件\公共接口</Filter>
+    </ClInclude>
+    <ClInclude Include="src\pipe_protocol.h">
+      <Filter>头文件\内部实现</Filter>
+    </ClInclude>
+    <ClInclude Include="src\pipe_transport.h">
+      <Filter>头文件\内部实现</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\pipe_client.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="src\pipe_server.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="src\pipe_transport.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

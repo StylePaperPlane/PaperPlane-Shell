@@ -1,0 +1,123 @@
+#include "pch.h"
+#include "internal/shell_process_session.h"
+
+#include <utility>
+
+#include "elevated_shell_launcher.h"
+#include "shell_protocol.h"
+
+namespace {
+
+constexpr DWORD kPollIntervalMs = 25;
+constexpr DWORD kReadBufferSize = 4096;
+
+}  // namespace
+
+ShellProcessSession::ShellProcessSession()
+    : launcher_(std::make_unique<ElevatedShellLauncher>()),
+      process_(std::make_unique<PrivilegedShellProcess>(*launcher_)) {}
+
+ShellProcessSession::~ShellProcessSession() {
+    Stop();
+}
+
+bool ShellProcessSession::Start() {
+    Stop();
+    if (!process_->Start()) {
+        return false;
+    }
+
+    promptToken_ = CreateShellPromptToken(GetCurrentProcessId());
+    if (!WriteLine(BuildShellPromptCommand(promptToken_)) ||
+        !WaitForReady()) {
+        Stop();
+        return false;
+    }
+    return true;
+}
+
+void ShellProcessSession::Stop() {
+    process_->Stop();
+    promptToken_.clear();
+    pendingRead_.clear();
+    ready_ = false;
+}
+
+bool ShellProcessSession::IsRunning(DWORD* exitCode) const {
+    return process_->IsRunning(exitCode);
+}
+
+bool ShellProcessSession::ExitCode(DWORD& exitCode) const {
+    return process_->ExitCode(exitCode);
+}
+
+bool ShellProcessSession::WaitForReady() {
+    if (promptToken_.empty()) {
+        ready_ = false;
+        return false;
+    }
+    if (ready_) {
+        return true;
+    }
+
+    const ULONGLONG deadline = GetTickCount64() + 5000;
+    std::string output;
+    output.swap(pendingRead_);
+    while (GetTickCount64() < deadline) {
+        const auto prompt = FindShellToken(output, promptToken_);
+        if (prompt) {
+            pendingRead_ = output.substr(*prompt + promptToken_.size());
+            ready_ = true;
+            return true;
+        }
+
+        const ShellReadResult readResult =
+            process_->Read(output, kReadBufferSize);
+        if (readResult == ShellReadResult::Closed ||
+            readResult == ShellReadResult::Error ||
+            !process_->IsRunning()) {
+            ready_ = false;
+            return false;
+        }
+        Sleep(kPollIntervalMs);
+    }
+    ready_ = false;
+    return false;
+}
+
+bool ShellProcessSession::WriteLine(std::string_view text) {
+    ready_ = false;
+    if (process_->WriteLine(text)) {
+        return true;
+    }
+    return false;
+}
+
+bool ShellProcessSession::IsReady() const {
+    return ready_;
+}
+
+ShellReadResult ShellProcessSession::Read(
+    std::string& bytes,
+    DWORD maximumBytes) {
+    if (!pendingRead_.empty()) {
+        bytes.append(pendingRead_);
+        pendingRead_.clear();
+        return ShellReadResult::Data;
+    }
+    return process_->Read(bytes, maximumBytes);
+}
+
+void ShellProcessSession::AppendPendingRead(std::string_view bytes) {
+    if (!bytes.empty()) {
+        pendingRead_.insert(0, bytes);
+    }
+}
+
+DWORD ShellProcessSession::LastErrorValue() const {
+    return process_->LastErrorValue();
+}
+
+const std::string& ShellProcessSession::PromptToken() const {
+    return promptToken_;
+}

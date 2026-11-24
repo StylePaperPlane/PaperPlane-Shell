@@ -1,21 +1,17 @@
 #include <Windows.h>
-#include <rpc.h>
 
-#include "command_console.h"
-#include "diag_log.h"
-#include "message.h"
-#include "rpc_service.h"
+#include <cstdio>
+#include <string>
+
+#include "console_host.h"
+#include "pipe_client.h"
 #include "server_options.h"
-#include "server_state.h"
-#include "transport_config.h"
-
-#pragma comment(lib, "Rpcrt4.lib")
 
 int main(int argc, char** argv) {
     ServerOptions options;
     std::string optionError;
     if (!ParseServerOptions(argc, argv, options, optionError)) {
-        DEBUG_ERROR(optionError, "\n\n");
+        std::fprintf(stderr, "%s\n\n", optionError.c_str());
         PrintServerUsage();
         return 1;
     }
@@ -27,6 +23,14 @@ int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 
+    HANDLE stdoutHandle = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD outputMode = 0;
+    if (GetConsoleMode(stdoutHandle, &outputMode)) {
+        SetConsoleMode(
+            stdoutHandle,
+            outputMode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    }
+
     HANDLE stdinHandle = GetStdHandle(STD_INPUT_HANDLE);
     DWORD mode = 0;
     GetConsoleMode(stdinHandle, &mode);
@@ -35,38 +39,17 @@ int main(int argc, char** argv) {
     mode |= ENABLE_EXTENDED_FLAGS;
     SetConsoleMode(stdinHandle, mode);
 
-    ServerState state;
-    InitializeRpcService(state, MakeConsoleEvents());
-    StartConsoleThreads(state);
-
-    const RPC_STATUS bindStatus = RpcServerUseProtseqEpA(
-        reinterpret_cast<RPC_CSTR>(const_cast<char*>(rpcconfig::kProtocolA)),
-        RPC_C_PROTSEQ_MAX_REQS_DEFAULT,
-        reinterpret_cast<RPC_CSTR>(const_cast<char*>(options.endpoint.c_str())),
-        NULL);
-    if (bindStatus != RPC_S_OK) {
-        DEBUG_ERROR(
-            "[SERVER] Failed to bind RPC endpoint ",
-            options.endpoint,
-            " (status ",
-            static_cast<unsigned long>(bindStatus),
-            ").\n");
+    server_ipc::PipeClient control;
+    ConsoleHost host(control);
+    try {
+        control.Connect(options.pipeName, host);
+        std::printf("[HOST] Connected to Core through pipe %s.\n", options.pipeName.c_str());
+        const int result = host.Run();
+        control.Disconnect();
+        return result;
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "[HOST] %s\nStart Core.exe first.\n", error.what());
+        control.Disconnect();
         return 1;
     }
-
-    RpcServerRegisterIfEx(
-        MessageRPC_v2_0_s_ifspec,
-        NULL,
-        NULL,
-        RPC_IF_AUTOLISTEN | RPC_IF_ALLOW_CALLBACKS_WITH_NO_AUTH,
-        RPC_C_LISTEN_MAX_CALLS_DEFAULT,
-        RpcSecurityCallback);
-
-    DEBUG_LOG(
-        "[SERVER] RPC-JSON 交互服务器已启动 (端口 ",
-        options.endpoint,
-        ")\n");
-
-    RpcServerListen(1, RPC_C_LISTEN_MAX_CALLS_DEFAULT, FALSE);
-    return 0;
 }

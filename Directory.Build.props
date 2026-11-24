@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <RpcInjectionRoot>$(MSBuildThisFileDirectory)</RpcInjectionRoot>
+    <SolutionDir Condition="'$(SolutionDir)' == '' Or '$(SolutionDir)' == '*Undefined*'">$(RpcInjectionRoot)</SolutionDir>
+  </PropertyGroup>
+</Project>

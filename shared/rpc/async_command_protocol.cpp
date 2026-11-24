@@ -43,11 +43,28 @@ bool ValidClientId(std::string_view value) {
     return !value.empty() && value.size() <= 128;
 }
 
+bool ValidShellInstanceId(std::string_view value) {
+    return !value.empty() && value.size() <= kShellInstanceIdMaxLength;
+}
+
 std::optional<std::uint32_t> ParseNumber(std::string_view text) {
     if (text.empty()) {
         return std::nullopt;
     }
     std::uint32_t value = 0;
+    const auto end = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), end, value);
+    if (result.ec != std::errc{} || result.ptr != end) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+std::optional<std::uint64_t> ParseLargeNumber(std::string_view text) {
+    if (text.empty()) {
+        return std::nullopt;
+    }
+    std::uint64_t value = 0;
     const auto end = text.data() + text.size();
     const auto result = std::from_chars(text.data(), end, value);
     if (result.ec != std::errc{} || result.ptr != end) {
@@ -185,6 +202,32 @@ std::optional<AsyncCommandOffer> DecodeOffer(const std::string& json) {
     return offer;
 }
 
+std::optional<AsyncShellDirectory> DecodeDirectory(
+    const std::string& json) {
+    const auto instance = Field(json, "shell_instance");
+    if (!instance) {
+        return std::nullopt;
+    }
+
+    const auto generationText = Field(json, "shell_generation");
+    const auto generation = generationText
+        ? ParseLargeNumber(*generationText)
+        : std::nullopt;
+    const auto directoryText = Field(json, "working_directory");
+    if (!ValidShellInstanceId(*instance) ||
+        !generation ||
+        *generation == 0 ||
+        (directoryText &&
+            directoryText->size() > kShellWorkingDirectoryMaxLength)) {
+        return std::nullopt;
+    }
+
+    return AsyncShellDirectory{
+        *generation,
+        *instance,
+        directoryText.value_or("")};
+}
+
 }  // namespace
 
 std::optional<Request> DecodeRequest(
@@ -220,6 +263,13 @@ std::optional<Request> DecodeRequest(
     const auto version = Field(json, "protocol");
     request.asyncCommandsSupported = version == kProtocol;
     if (request.asyncCommandsSupported) {
+        if (Field(json, "shell_instance")) {
+            request.directory = DecodeDirectory(json);
+            if (!request.directory) {
+                error = "Invalid shell directory report";
+                return std::nullopt;
+            }
+        }
         const auto report = Field(json, "report");
         if (report && !report->empty()) {
             request.event = DecodeEvent(json, *report);
@@ -244,11 +294,25 @@ std::string EncodeAuthenticationRequest(
 
 std::string EncodeHeartbeatRequest(
     std::string_view clientId,
-    const std::optional<AsyncCommandEvent>& event) {
+    const std::optional<AsyncCommandEvent>& event,
+    const std::optional<AsyncShellDirectory>& directory) {
     std::string json = "{";
     AddField(json, "type", "heartbeat");
     AddField(json, "protocol", kProtocol);
     AddField(json, "id", clientId);
+    if (directory) {
+        AddField(json, "shell_instance", directory->instanceId);
+        AddField(
+            json,
+            "shell_generation",
+            std::to_string(directory->generation));
+        if (!directory->workingDirectory.empty()) {
+            AddField(
+                json,
+                "working_directory",
+                directory->workingDirectory);
+        }
+    }
     if (event) {
         EncodeEvent(json, *event);
     }

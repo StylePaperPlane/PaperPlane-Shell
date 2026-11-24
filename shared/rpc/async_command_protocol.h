@@ -27,6 +27,7 @@ struct Request {
     std::string token;
     bool asyncCommandsSupported = false;
     std::optional<AsyncCommandEvent> event;
+    std::optional<AsyncShellDirectory> directory;
 };
 
 struct HeartbeatResponse {
@@ -43,7 +44,8 @@ std::string EncodeAuthenticationRequest(
 
 std::string EncodeHeartbeatRequest(
     std::string_view clientId,
-    const std::optional<AsyncCommandEvent>& event);
+    const std::optional<AsyncCommandEvent>& event,
+    const std::optional<AsyncShellDirectory>& directory = std::nullopt);
 
 std::optional<ResponseStatus> DecodeResponseStatus(const std::string& json);
 

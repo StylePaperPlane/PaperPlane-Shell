@@ -1,9 +1,8 @@
 #include "server_options.h"
 
 #include <cstring>
-
-#include "diag_log.h"
-#include "rpc_client_config.h"
+#include <cstdio>
+#include "pipe_config.h"
 
 bool ParseServerOptions(
     int argc,
@@ -14,12 +13,12 @@ bool ParseServerOptions(
     error.clear();
 
     for (int index = 1; index < argc; ++index) {
-        if (std::strcmp(argv[index], "--endpoint") == 0) {
+        if (std::strcmp(argv[index], "--pipe") == 0) {
             if (index + 1 >= argc || argv[index + 1][0] == '\0') {
-                error = "--endpoint requires a value.";
+                error = "--pipe requires a value.";
                 return false;
             }
-            options.endpoint = argv[++index];
+            options.pipeName = argv[++index];
         } else if (std::strcmp(argv[index], "--help") == 0 ||
                    std::strcmp(argv[index], "-h") == 0) {
             options.showHelp = true;
@@ -30,16 +29,16 @@ bool ParseServerOptions(
         }
     }
 
-    if (!IsValidRpcEndpoint(options.endpoint)) {
-        error = "--endpoint must be a TCP port in the range 1-65535.";
+    if (!server_ipc::IsValidPipeName(options.pipeName)) {
+        error = "--pipe requires 1-128 ASCII letters, digits, '.', '_' or '-'.";
         return false;
     }
     return true;
 }
 
 void PrintServerUsage() {
-    DEBUG_LOG(
-        "Usage: RpcServer.exe --endpoint <port>\n"
-        "  --endpoint <port>  TCP port used by the RPC listener\n"
-        "  -h, --help         Show this help\n");
+    std::printf(
+        "Usage: Host.exe [--pipe <name>]\n"
+        "  --pipe <name>     Local Core pipe (default: RpcInjection.Core.v1)\n"
+        "  -h, --help        Show this help\n");
 }

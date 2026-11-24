@@ -5,6 +5,10 @@ VisualStudioVersion = 17.13.35931.197 d17.13
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RpcServer", "RpcServer\RpcServer.vcxproj", "{0F88C603-B711-4FFB-8193-33430A380932}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RpcServerCore", "RpcServerCore\RpcServerCore.vcxproj", "{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RpcServerCoreLib", "RpcServerCoreLib\RpcServerCoreLib.vcxproj", "{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}"
+EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RpcClient", "RpcClient\RpcClient.vcxproj", "{CB473C09-6A0B-4229-A0CA-E62833C6C818}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Crypto", "Crypto\Crypto.vcxproj", "{79BF3C06-8622-4CD5-A776-29798DF0C393}"
@@ -12,6 +16,8 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SharedCrypto", "shared\crypto\SharedCrypto.vcxproj", "{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA001}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SharedRpc", "shared\rpc\SharedRpc.vcxproj", "{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ServerIpc", "shared\ipc\ServerIpc.vcxproj", "{48D918D3-5A0D-4224-9E5C-65168638F7AE}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -21,6 +27,14 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{48D918D3-5A0D-4224-9E5C-65168638F7AE}.Debug|x64.ActiveCfg = Debug|x64
+		{48D918D3-5A0D-4224-9E5C-65168638F7AE}.Debug|x64.Build.0 = Debug|x64
+		{48D918D3-5A0D-4224-9E5C-65168638F7AE}.Debug|x86.ActiveCfg = Debug|Win32
+		{48D918D3-5A0D-4224-9E5C-65168638F7AE}.Debug|x86.Build.0 = Debug|Win32
+		{48D918D3-5A0D-4224-9E5C-65168638F7AE}.Release|x64.ActiveCfg = Release|x64
+		{48D918D3-5A0D-4224-9E5C-65168638F7AE}.Release|x64.Build.0 = Release|x64
+		{48D918D3-5A0D-4224-9E5C-65168638F7AE}.Release|x86.ActiveCfg = Release|Win32
+		{48D918D3-5A0D-4224-9E5C-65168638F7AE}.Release|x86.Build.0 = Release|Win32
 		{0F88C603-B711-4FFB-8193-33430A380932}.Debug|x64.ActiveCfg = Debug|x64
 		{0F88C603-B711-4FFB-8193-33430A380932}.Debug|x64.Build.0 = Debug|x64
 		{0F88C603-B711-4FFB-8193-33430A380932}.Debug|x86.ActiveCfg = Debug|Win32
@@ -29,6 +43,22 @@ Global
 		{0F88C603-B711-4FFB-8193-33430A380932}.Release|x64.Build.0 = Release|x64
 		{0F88C603-B711-4FFB-8193-33430A380932}.Release|x86.ActiveCfg = Release|Win32
 		{0F88C603-B711-4FFB-8193-33430A380932}.Release|x86.Build.0 = Release|Win32
+		{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}.Debug|x64.ActiveCfg = Debug|x64
+		{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}.Debug|x64.Build.0 = Debug|x64
+		{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}.Debug|x86.ActiveCfg = Debug|Win32
+		{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}.Debug|x86.Build.0 = Debug|Win32
+		{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}.Release|x64.ActiveCfg = Release|x64
+		{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}.Release|x64.Build.0 = Release|x64
+		{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}.Release|x86.ActiveCfg = Release|Win32
+		{E2D9C5F4-6B72-4A75-92DF-7D7CC11B0C31}.Release|x86.Build.0 = Release|Win32
+		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Debug|x64.ActiveCfg = Debug|x64
+		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Debug|x64.Build.0 = Debug|x64
+		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Debug|x86.ActiveCfg = Debug|Win32
+		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Debug|x86.Build.0 = Debug|Win32
+		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Release|x64.ActiveCfg = Release|x64
+		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Release|x64.Build.0 = Release|x64
+		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Release|x86.ActiveCfg = Release|Win32
+		{7C1E3E83-6AEE-4A19-B522-2E8A6F9E6D41}.Release|x86.Build.0 = Release|Win32
 		{CB473C09-6A0B-4229-A0CA-E62833C6C818}.Debug|x64.ActiveCfg = Debug|x64
 		{CB473C09-6A0B-4229-A0CA-E62833C6C818}.Debug|x64.Build.0 = Debug|x64
 		{CB473C09-6A0B-4229-A0CA-E62833C6C818}.Debug|x86.ActiveCfg = Debug|Win32
