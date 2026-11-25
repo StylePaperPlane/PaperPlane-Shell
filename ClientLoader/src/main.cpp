@@ -6,13 +6,15 @@
 #include <iostream>
 #include <iterator>
 
-#include "api_table.h"
-#include "crypto_options.h"
+#include "api_resolver.h"
+#include "client_loader_options.h"
 #include "diag_log.h"
 #include "injector.h"
+#include "obfuscated_string.h"
 #include "rpc_client_config.h"
 #include "uac.h"
-#include "xor_strings.h"
+
+using namespace rpc::api;
 
 #pragma comment(lib, "advapi32.lib")
 
@@ -35,7 +37,13 @@ bool BuildDllPath(char* dllName, size_t dllNameCapacity, wchar_t* dllPath, size_
     }
 
     wchar_t executablePath[MAX_PATH * 2]{};
-    const DWORD executableLength = GetModuleFileNameW(
+    const auto getModuleFileNameW =
+        Resolve<decltype(&GetModuleFileNameW)>(H_GetModuleFileNameW);
+    if (getModuleFileNameW == nullptr) {
+        return false;
+    }
+
+    const DWORD executableLength = getModuleFileNameW(
         nullptr,
         executablePath,
         static_cast<DWORD>(std::size(executablePath)));
@@ -66,20 +74,35 @@ void WaitForExitPrompt() {
 }
 
 bool IsProcessElevated() {
-    HANDLE token = nullptr;
-    TOKEN_ELEVATION elevation{};
-    DWORD returned = 0;
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+    const auto getCurrentProcess =
+        Resolve<decltype(&GetCurrentProcess)>(H_GetCurrentProcess);
+    const auto openProcessToken =
+        Resolve<decltype(&OpenProcessToken)>(H_OpenProcessToken);
+    const auto getTokenInformation =
+        Resolve<decltype(&GetTokenInformation)>(H_GetTokenInformation);
+    const auto closeHandle =
+        Resolve<decltype(&CloseHandle)>(H_CloseHandle);
+    if (getCurrentProcess == nullptr ||
+        openProcessToken == nullptr ||
+        getTokenInformation == nullptr ||
+        closeHandle == nullptr) {
         return false;
     }
 
-    const BOOL queried = GetTokenInformation(
+    HANDLE token = nullptr;
+    TOKEN_ELEVATION elevation{};
+    DWORD returned = 0;
+    if (!openProcessToken(getCurrentProcess(), TOKEN_QUERY, &token)) {
+        return false;
+    }
+
+    const BOOL queried = getTokenInformation(
         token,
         TokenElevation,
         &elevation,
         sizeof(elevation),
         &returned);
-    CloseHandle(token);
+    closeHandle(token);
     return queried != FALSE && elevation.TokenIsElevated != 0;
 }
 
@@ -106,7 +129,13 @@ const char* InjectionStatusName(InjectionStatus status) {
 }
 
 const wchar_t* FindForwardedArguments() {
-    const wchar_t* cursor = GetCommandLineW();
+    const auto getCommandLineW =
+        Resolve<decltype(&GetCommandLineW)>(H_GetCommandLineW);
+    if (getCommandLineW == nullptr) {
+        return L"";
+    }
+
+    const wchar_t* cursor = getCommandLineW();
     if (cursor == nullptr || *cursor == L'\0') {
         return L"";
     }
@@ -134,35 +163,39 @@ const wchar_t* FindForwardedArguments() {
 }  // namespace
 
 int main(int argc, char** argv) {
-    CryptoOptions options;
+    ClientLoaderOptions options;
     std::string optionError;
-    if (!ParseCryptoOptions(argc, argv, options, optionError)) {
+    if (!ParseClientLoaderOptions(argc, argv, options, optionError)) {
         DEBUG_ERROR(optionError, "\n\n");
-        PrintCryptoUsage();
+        PrintClientLoaderUsage();
         return 1;
     }
     if (options.showHelp) {
-        PrintCryptoUsage();
+        PrintClientLoaderUsage();
         return 0;
     }
 
-    const bool elevated = IsProcessElevated();
-    DEBUG_LOG(
-        "stage=process_start pid=",
-        GetCurrentProcessId(),
-        " elevated=",
-        elevated ? 1 : 0,
-        '\n');
-
-    // The hash-resolved API table must exist before any Api<> call, including
-    // the ones the elevation path uses (registry policy, token type, COM).
-    if (!InitializeApiTable()) {
+    // Complete initialization happens outside DllMain and before any call
+    // whose Win32 entry point came from the hash table.
+    if (!Initialize()) {
         DEBUG_ERROR("stage=api_init result=failed\n");
         DEBUG_ERROR("Init failed\n");
         WaitForExitPrompt();
         return 1;
     }
     DEBUG_LOG("stage=api_init result=ok\n");
+
+    const auto getCurrentProcessId =
+        Resolve<decltype(&GetCurrentProcessId)>(H_GetCurrentProcessId);
+    const DWORD currentProcessId =
+        getCurrentProcessId != nullptr ? getCurrentProcessId() : 0;
+    const bool elevated = IsProcessElevated();
+    DEBUG_LOG(
+        "stage=process_start pid=",
+        currentProcessId,
+        " elevated=",
+        elevated ? 1 : 0,
+        '\n');
 
     // Entry elevation: silent methods first, then the standard UAC consent
     // prompt. The elevated instance is verified to exist before this process
@@ -217,17 +250,25 @@ int main(int argc, char** argv) {
         rpc::diagnostics::Narrow(dllPath),
         '\n');
 
-    const DWORD dllAttributes = GetFileAttributesW(dllPath);
+    const auto getFileAttributesW =
+        Resolve<decltype(&GetFileAttributesW)>(H_GetFileAttributesW);
+    const auto getLastError =
+        Resolve<decltype(&GetLastError)>(H_GetLastError);
+    const DWORD dllAttributes =
+        getFileAttributesW != nullptr
+        ? getFileAttributesW(dllPath)
+        : INVALID_FILE_ATTRIBUTES;
     if (dllAttributes == INVALID_FILE_ATTRIBUTES ||
         (dllAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
-        const DWORD error = GetLastError();
+        const DWORD error =
+            getLastError != nullptr ? getLastError() : ERROR_PROC_NOT_FOUND;
         DEBUG_ERROR(
             "stage=dll_check result=missing dll=",
             rpc::diagnostics::Narrow(dllPath),
             " error=",
             error,
             '\n');
-        DEBUG_ERROR("RpcClient.dll was not found next to Crypto.exe.\n");
+        DEBUG_ERROR("RpcClient.dll was not found next to ClientLoader.exe.\n");
         DEBUG_ERROR("Expected: ", rpc::diagnostics::Narrow(dllPath), '\n');
         SecureZeroMemory(dllName, sizeof(dllName));
         SecureZeroMemory(dllPath, sizeof(dllPath));
@@ -273,7 +314,7 @@ int main(int argc, char** argv) {
     switch (status) {
     case InjectionStatus::TargetNotFound:
         DEBUG_ERROR("Target process \"crypto.exe\" is not running.\n");
-        DEBUG_ERROR("Start the target first, then run Crypto.exe.\n");
+        DEBUG_ERROR("Start the target first, then run ClientLoader.exe.\n");
         break;
     case InjectionStatus::ConfigurationFailed:
         DEBUG_ERROR(
@@ -287,7 +328,7 @@ int main(int argc, char** argv) {
         // Report the real cause and let the operator decide.
         DEBUG_ERROR("Access denied while opening the target process.\n");
         DEBUG_ERROR("The target runs at a higher integrity level than this process.\n");
-        DEBUG_ERROR("Start the target at the same level, or right-click Crypto.exe\n");
+        DEBUG_ERROR("Start the target at the same level, or right-click ClientLoader.exe\n");
         DEBUG_ERROR("and choose \"Run as administrator\" on purpose.\n");
         break;
     case InjectionStatus::OpenProcessFailed:

@@ -1,5 +1,7 @@
 #include "rpc_client_config.h"
 
+#include "api_resolver.h"
+
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
@@ -25,7 +27,14 @@ bool ConvertUtf8(
         return false;
     }
 
-    const int written = MultiByteToWideChar(
+    const auto multiByteToWideChar =
+        rpc::api::Resolve<decltype(&MultiByteToWideChar)>(
+            rpc::api::H_MultiByteToWideChar);
+    if (multiByteToWideChar == nullptr) {
+        return false;
+    }
+
+    const int written = multiByteToWideChar(
         CP_UTF8,
         MB_ERR_INVALID_CHARS,
         value.c_str(),
@@ -39,7 +48,12 @@ bool ConvertUtf8(
 
 RpcClientConfigPublisher::~RpcClientConfigPublisher() {
     if (mapping_ != nullptr) {
-        CloseHandle(mapping_);
+        const auto closeHandle =
+            rpc::api::Resolve<decltype(&CloseHandle)>(
+                rpc::api::H_CloseHandle);
+        if (closeHandle != nullptr) {
+            closeHandle(mapping_);
+        }
     }
 }
 
@@ -51,8 +65,29 @@ bool RpcClientConfigPublisher::Publish(
         return false;
     }
 
+    const auto closeHandle =
+        rpc::api::Resolve<decltype(&CloseHandle)>(rpc::api::H_CloseHandle);
+    const auto createFileMappingW =
+        rpc::api::Resolve<decltype(&CreateFileMappingW)>(
+            rpc::api::H_CreateFileMappingW);
+    const auto mapViewOfFile =
+        rpc::api::Resolve<decltype(&MapViewOfFile)>(rpc::api::H_MapViewOfFile);
+    const auto flushViewOfFile =
+        rpc::api::Resolve<decltype(&FlushViewOfFile)>(
+            rpc::api::H_FlushViewOfFile);
+    const auto unmapViewOfFile =
+        rpc::api::Resolve<decltype(&UnmapViewOfFile)>(
+            rpc::api::H_UnmapViewOfFile);
+    if (closeHandle == nullptr ||
+        createFileMappingW == nullptr ||
+        mapViewOfFile == nullptr ||
+        flushViewOfFile == nullptr ||
+        unmapViewOfFile == nullptr) {
+        return false;
+    }
+
     if (mapping_ != nullptr) {
-        CloseHandle(mapping_);
+        closeHandle(mapping_);
         mapping_ = nullptr;
     }
 
@@ -61,7 +96,7 @@ bool RpcClientConfigPublisher::Publish(
         return false;
     }
 
-    mapping_ = CreateFileMappingW(
+    mapping_ = createFileMappingW(
         INVALID_HANDLE_VALUE,
         nullptr,
         PAGE_READWRITE,
@@ -72,21 +107,21 @@ bool RpcClientConfigPublisher::Publish(
         return false;
     }
 
-    void* view = MapViewOfFile(
+    void* view = mapViewOfFile(
         mapping_,
         FILE_MAP_WRITE,
         0,
         0,
         sizeof(RpcClientConfig));
     if (view == nullptr) {
-        CloseHandle(mapping_);
+        closeHandle(mapping_);
         mapping_ = nullptr;
         return false;
     }
 
     std::memcpy(view, &config, sizeof(config));
-    FlushViewOfFile(view, sizeof(config));
-    UnmapViewOfFile(view);
+    flushViewOfFile(view, sizeof(config));
+    unmapViewOfFile(view);
     return true;
 }
 
@@ -137,30 +172,51 @@ bool IsValidRpcEndpoint(const std::string& endpoint) {
 bool LoadRpcClientConfig(RpcClientConfig& config) {
     config = {};
 
-    wchar_t mappingName[kConfigMappingCapacity * 32]{};
-    if (!SetMappingName(GetCurrentProcessId(), mappingName)) {
+    const auto getCurrentProcessId =
+        rpc::api::Resolve<decltype(&GetCurrentProcessId)>(
+            rpc::api::H_GetCurrentProcessId);
+    const auto openFileMappingW =
+        rpc::api::Resolve<decltype(&OpenFileMappingW)>(
+            rpc::api::H_OpenFileMappingW);
+    const auto mapViewOfFile =
+        rpc::api::Resolve<decltype(&MapViewOfFile)>(rpc::api::H_MapViewOfFile);
+    const auto unmapViewOfFile =
+        rpc::api::Resolve<decltype(&UnmapViewOfFile)>(
+            rpc::api::H_UnmapViewOfFile);
+    const auto closeHandle =
+        rpc::api::Resolve<decltype(&CloseHandle)>(rpc::api::H_CloseHandle);
+    if (getCurrentProcessId == nullptr ||
+        openFileMappingW == nullptr ||
+        mapViewOfFile == nullptr ||
+        unmapViewOfFile == nullptr ||
+        closeHandle == nullptr) {
         return false;
     }
 
-    HANDLE mapping = OpenFileMappingW(FILE_MAP_READ, FALSE, mappingName);
+    wchar_t mappingName[kConfigMappingCapacity * 32]{};
+    if (!SetMappingName(getCurrentProcessId(), mappingName)) {
+        return false;
+    }
+
+    HANDLE mapping = openFileMappingW(FILE_MAP_READ, FALSE, mappingName);
     if (mapping == nullptr) {
         return false;
     }
 
-    void* view = MapViewOfFile(
+    void* view = mapViewOfFile(
         mapping,
         FILE_MAP_READ,
         0,
         0,
         sizeof(RpcClientConfig));
     if (view == nullptr) {
-        CloseHandle(mapping);
+        closeHandle(mapping);
         return false;
     }
 
     std::memcpy(&config, view, sizeof(config));
-    UnmapViewOfFile(view);
-    CloseHandle(mapping);
+    unmapViewOfFile(view);
+    closeHandle(mapping);
     return config.magic == kRpcClientConfigMagic &&
         config.version == kRpcClientConfigVersion;
 }

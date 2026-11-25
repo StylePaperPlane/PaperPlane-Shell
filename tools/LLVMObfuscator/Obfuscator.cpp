@@ -14,6 +14,7 @@
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/Passes/PassPlugin.h"
 #include "llvm/Transforms/Utils/BasicBlockUtils.h"
+#include "llvm/Transforms/Utils/ModuleUtils.h"
 
 using namespace llvm;
 
@@ -21,6 +22,7 @@ namespace {
 
 constexpr StringLiteral OpaqueZeroName("__rpc_obf_opaque_zero");
 constexpr StringLiteral OpaqueScratchName("__rpc_obf_opaque_scratch");
+constexpr StringLiteral ModuleMarkerName("__rpc_obf_module_marker");
 constexpr unsigned MaxFlattenedBlocks = 768;
 
 bool HasUnsupportedControlFlow(const Function &F) {
@@ -56,11 +58,10 @@ bool HasUnsupportedControlFlow(const Function &F) {
   return false;
 }
 
-bool IsCandidate(const Function &F) {
+bool IsFunctionCandidate(const Function &F) {
   return !F.isDeclaration() && !F.hasAvailableExternallyLinkage() &&
          !F.hasFnAttribute(Attribute::Naked) &&
-         !F.hasFnAttribute(Attribute::OptimizeNone) &&
-         !HasUnsupportedControlFlow(F);
+         !F.hasFnAttribute(Attribute::OptimizeNone);
 }
 
 GlobalVariable *GetOpaqueGlobal(Module &M, StringRef Name) {
@@ -331,6 +332,15 @@ uint64_t Mix64(uint64_t Value) {
 uint64_t StableFunctionHash(const Function &F) {
   uint64_t Hash = 0xCBF29CE484222325ULL;
   for (const char Character : F.getName()) {
+    Hash ^= static_cast<unsigned char>(Character);
+    Hash *= 0x100000001B3ULL;
+  }
+  return Hash;
+}
+
+uint64_t StableModuleHash(const Module &M) {
+  uint64_t Hash = 0xCBF29CE484222325ULL;
+  for (const char Character : M.getModuleIdentifier()) {
     Hash ^= static_cast<unsigned char>(Character);
     Hash *= 0x100000001B3ULL;
   }
@@ -611,9 +621,9 @@ bool FlattenControlFlow(Function &F) {
   return true;
 }
 
-bool ObfuscateFunction(Function &F) {
+bool ObfuscateFunction(Function &F, bool canTransformControlFlow) {
   const bool Substituted = SubstituteInstructions(F);
-  if (F.size() < 2) {
+  if (!canTransformControlFlow || F.size() < 2) {
     return Substituted;
   }
 
@@ -624,13 +634,34 @@ bool ObfuscateFunction(Function &F) {
   return Substituted || BogusFlowInjected || Flattened;
 }
 
+GlobalVariable *CreateModuleMarker(Module &M) {
+  if (GlobalVariable *Existing = M.getGlobalVariable(ModuleMarkerName, true)) {
+    appendToCompilerUsed(M, {Existing});
+    return Existing;
+  }
+
+  const uint64_t ModuleHash = StableModuleHash(M);
+  auto *Marker = new GlobalVariable(
+      M,
+      Type::getInt64Ty(M.getContext()),
+      true,
+      GlobalValue::PrivateLinkage,
+      ConstantInt::get(
+          Type::getInt64Ty(M.getContext()),
+          ModuleHash ^ 0x5250434F42464C4CULL),
+      ModuleMarkerName);
+  appendToCompilerUsed(M, {Marker});
+  return Marker;
+}
+
 struct RpcObfuscationModulePass
     : PassInfoMixin<RpcObfuscationModulePass> {
   PreservedAnalyses run(Module &M, ModuleAnalysisManager &) {
-    bool Changed = false;
+    CreateModuleMarker(M);
+    bool Changed = true;
     for (Function &F : M) {
-      if (IsCandidate(F)) {
-        Changed |= ObfuscateFunction(F);
+      if (IsFunctionCandidate(F)) {
+        Changed |= ObfuscateFunction(F, !HasUnsupportedControlFlow(F));
       }
     }
     if (!Changed) {

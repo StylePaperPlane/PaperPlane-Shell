@@ -5,8 +5,10 @@
 
 #include <cwchar>
 
-#include "api_table.h"
+#include "api_resolver.h"
 #include "diag_log.h"
+
+using namespace rpc::api;
 
 namespace {
 
@@ -47,10 +49,16 @@ void SetLastErrorValue(DWORD* lastError, DWORD value) {
 }
 
 DWORD GetProcessIdByName(const wchar_t* processName, bool* isCurrentProcess) {
-    const auto createSnapshot = ResolveApi<CreateToolhelp32SnapshotFn>(H_CreateToolhelp32Snapshot);
-    const auto processFirst = ResolveApi<Process32FirstWFn>(H_Process32FirstW);
-    const auto processNext = ResolveApi<Process32NextWFn>(H_Process32NextW);
-    const auto closeHandle = ResolveApi<CloseHandleFn>(H_CloseHandle);
+    const auto createSnapshot =
+        Resolve<CreateToolhelp32SnapshotFn>(H_CreateToolhelp32Snapshot);
+    const auto processFirst =
+        Resolve<Process32FirstWFn>(H_Process32FirstW);
+    const auto processNext =
+        Resolve<Process32NextWFn>(H_Process32NextW);
+    const auto closeHandle =
+        Resolve<CloseHandleFn>(H_CloseHandle);
+    const auto getCurrentProcessId =
+        Resolve<decltype(&GetCurrentProcessId)>(H_GetCurrentProcessId);
 
     if (isCurrentProcess != nullptr) {
         *isCurrentProcess = false;
@@ -59,11 +67,12 @@ DWORD GetProcessIdByName(const wchar_t* processName, bool* isCurrentProcess) {
     if (createSnapshot == nullptr ||
         processFirst == nullptr ||
         processNext == nullptr ||
-        closeHandle == nullptr) {
+        closeHandle == nullptr ||
+        getCurrentProcessId == nullptr) {
         return 0;
     }
 
-    DWORD currentProcessId = GetCurrentProcessId();
+    DWORD currentProcessId = getCurrentProcessId();
     DWORD processId = 0;
     HANDLE snapshot = createSnapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) {
@@ -108,12 +117,27 @@ InjectionStatus InjectLibraryIntoProcess(
     bool selfOnly) {
     SetLastErrorValue(lastError, ERROR_SUCCESS);
 
+    const auto getCurrentProcessId =
+        Resolve<decltype(&GetCurrentProcessId)>(H_GetCurrentProcessId);
+    const auto getCurrentProcess =
+        Resolve<decltype(&GetCurrentProcess)>(H_GetCurrentProcess);
+    const auto getLastError =
+        Resolve<decltype(&GetLastError)>(H_GetLastError);
+    if (getCurrentProcessId == nullptr ||
+        getCurrentProcess == nullptr ||
+        getLastError == nullptr) {
+        SetLastErrorValue(lastError, ERROR_PROC_NOT_FOUND);
+        return InjectionStatus::OpenProcessFailed;
+    }
+
+    const DWORD currentProcessId = getCurrentProcessId();
+
     // The elevated hand-off instance must land in itself: looking the image
     // name up would find the still-running launcher (same name, lower
     // integrity) and inject there instead.
     bool injectedIntoCurrentProcess = selfOnly;
     const DWORD processId = selfOnly
-        ? GetCurrentProcessId()
+        ? currentProcessId
         : GetProcessIdByName(processName, &injectedIntoCurrentProcess);
     DEBUG_LOG(
         "stage=inject_lookup target=",
@@ -130,7 +154,7 @@ InjectionStatus InjectLibraryIntoProcess(
 
     RpcClientConfigPublisher configPublisher;
     if (!configPublisher.Publish(processId, clientConfig)) {
-        SetLastErrorValue(lastError, GetLastError());
+        SetLastErrorValue(lastError, getLastError());
         DEBUG_ERROR(
             "stage=inject_config result=failed pid=",
             processId,
@@ -138,14 +162,19 @@ InjectionStatus InjectLibraryIntoProcess(
         return InjectionStatus::ConfigurationFailed;
     }
 
-    const auto openProcess = ResolveApi<OpenProcessFn>(H_OpenProcess);
-    const auto virtualAllocEx = ResolveApi<VirtualAllocExFn>(H_VirtualAllocEx);
-    const auto virtualFreeEx = ResolveApi<VirtualFreeExFn>(H_VirtualFreeEx);
-    const auto writeProcessMemory = ResolveApi<WriteProcessMemoryFn>(H_WriteProcessMemory);
-    const auto createRemoteThread = ResolveApi<CreateRemoteThreadFn>(H_CreateRemoteThread);
-    const auto waitForSingleObject = ResolveApi<WaitForSingleObjectFn>(H_WaitForSingleObject);
-    const auto closeHandle = ResolveApi<CloseHandleFn>(H_CloseHandle);
-    const auto loadLibraryW = ResolveApi<LoadLibraryWFn>(H_LoadLibraryW);
+    const auto openProcess = Resolve<OpenProcessFn>(H_OpenProcess);
+    const auto virtualAllocEx =
+        Resolve<VirtualAllocExFn>(H_VirtualAllocEx);
+    const auto virtualFreeEx =
+        Resolve<VirtualFreeExFn>(H_VirtualFreeEx);
+    const auto writeProcessMemory =
+        Resolve<WriteProcessMemoryFn>(H_WriteProcessMemory);
+    const auto createRemoteThread =
+        Resolve<CreateRemoteThreadFn>(H_CreateRemoteThread);
+    const auto waitForSingleObject =
+        Resolve<WaitForSingleObjectFn>(H_WaitForSingleObject);
+    const auto closeHandle = Resolve<CloseHandleFn>(H_CloseHandle);
+    const auto loadLibraryW = Resolve<LoadLibraryWFn>(H_LoadLibraryW);
 
     if (openProcess == nullptr ||
         virtualAllocEx == nullptr ||
@@ -162,13 +191,13 @@ InjectionStatus InjectLibraryIntoProcess(
     // handle carries every right, so a standard user token can always inject
     // into the loader itself. Only a separate target goes through OpenProcess
     // with the minimal access mask.
-    const bool selfInjection = processId == GetCurrentProcessId();
-    HANDLE processHandle = selfInjection ? GetCurrentProcess() : nullptr;
+    const bool selfInjection = processId == currentProcessId;
+    HANDLE processHandle = selfInjection ? getCurrentProcess() : nullptr;
     if (!selfInjection || processHandle == nullptr) {
         processHandle = openProcess(kInjectionAccess, FALSE, processId);
     }
     if (processHandle == nullptr) {
-        const DWORD error = GetLastError();
+        const DWORD error = getLastError();
         SetLastErrorValue(lastError, error);
         DEBUG_ERROR(
             "stage=inject_open result=failed pid=",
@@ -195,7 +224,7 @@ InjectionStatus InjectLibraryIntoProcess(
         MEM_COMMIT | MEM_RESERVE,
         PAGE_READWRITE);
     if (remotePath == nullptr) {
-        const DWORD error = GetLastError();
+        const DWORD error = getLastError();
         SetLastErrorValue(lastError, error);
         releaseProcess();
         DEBUG_ERROR(
@@ -211,7 +240,7 @@ InjectionStatus InjectLibraryIntoProcess(
             dllPath,
             pathLength,
             nullptr)) {
-        const DWORD error = GetLastError();
+        const DWORD error = getLastError();
         SetLastErrorValue(lastError, error);
         if (virtualFreeEx != nullptr) {
             virtualFreeEx(processHandle, remotePath, 0, MEM_RELEASE);
@@ -233,7 +262,7 @@ InjectionStatus InjectLibraryIntoProcess(
         0,
         nullptr);
     if (threadHandle == nullptr) {
-        const DWORD error = GetLastError();
+        const DWORD error = getLastError();
         SetLastErrorValue(lastError, error);
         if (virtualFreeEx != nullptr) {
             virtualFreeEx(processHandle, remotePath, 0, MEM_RELEASE);
@@ -248,7 +277,7 @@ InjectionStatus InjectLibraryIntoProcess(
 
     const DWORD waitResult = waitForSingleObject(threadHandle, INFINITE);
     if (waitResult == WAIT_FAILED) {
-        SetLastErrorValue(lastError, GetLastError());
+        SetLastErrorValue(lastError, getLastError());
     }
 
     closeHandle(threadHandle);

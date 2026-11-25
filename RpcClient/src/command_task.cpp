@@ -1,16 +1,69 @@
 #include "command_task.h"
 
-#include <system_error>
+#include <new>
 #include <utility>
+
+#include "api_resolver.h"
+
+struct CommandTask::WorkerContext {
+    CommandTask* task = nullptr;
+    AsyncCommandInvocation invocation;
+    std::stop_token stop;
+};
 
 CommandTask::CommandTask(AsyncCommandExecutor& executor)
     : executor_(executor) {}
 
 CommandTask::~CommandTask() {
-    if (worker_.joinable()) {
-        worker_.request_stop();
-        worker_.join();
+    if (worker_ != nullptr) {
+        stopSource_.request_stop();
+        JoinWorker();
     }
+}
+
+DWORD WINAPI CommandTask::WorkerThread(LPVOID parameter) {
+    auto* context = static_cast<WorkerContext*>(parameter);
+    if (context == nullptr || context->task == nullptr) {
+        delete context;
+        return ERROR_INVALID_PARAMETER;
+    }
+
+    CommandTask& task = *context->task;
+    const AsyncCommandInvocation invocation = context->invocation;
+    const std::stop_token stop = context->stop;
+    delete context;
+
+    auto completion = task.executor_.Run(
+        invocation,
+        stop,
+        [&task](std::string_view output) {
+            task.AppendOutput(output);
+        },
+        [&task] {
+            return task.TakeInput();
+        });
+    const std::lock_guard lock(task.mutex_);
+    task.completion_ = std::move(completion);
+    return ERROR_SUCCESS;
+}
+
+void CommandTask::JoinWorker() {
+    if (worker_ == nullptr) {
+        return;
+    }
+
+    const auto waitForSingleObject =
+        rpc::api::Resolve<decltype(&WaitForSingleObject)>(
+            rpc::api::H_WaitForSingleObject);
+    const auto closeHandle =
+        rpc::api::Resolve<decltype(&CloseHandle)>(rpc::api::H_CloseHandle);
+    if (waitForSingleObject != nullptr) {
+        waitForSingleObject(worker_, INFINITE);
+    }
+    if (closeHandle != nullptr) {
+        closeHandle(worker_);
+    }
+    worker_ = nullptr;
 }
 
 void CommandTask::Offer(const AsyncCommandOffer& offer) {
@@ -47,31 +100,35 @@ void CommandTask::Offer(const AsyncCommandOffer& offer) {
     }
 
     if (stopWorker) {
-        worker_.request_stop();
+        stopSource_.request_stop();
     }
     if (!startWorker) {
         return;
     }
 
-    try {
-        worker_ = std::jthread(
-            [this,
-                taskId = offer.id,
-                command = offer.command,
-                timeout = offer.timeoutSeconds](std::stop_token stop) {
-                auto completion = executor_.Run(
-                    {taskId, command, timeout},
-                    stop,
-                    [this](std::string_view output) {
-                        AppendOutput(output);
-                    },
-                    [this] {
-                        return TakeInput();
-                    });
-                const std::lock_guard lock(mutex_);
-                completion_ = std::move(completion);
-            });
-    } catch (const std::system_error&) {
+    const auto createThread =
+        rpc::api::Resolve<decltype(&CreateThread)>(rpc::api::H_CreateThread);
+    stopSource_ = std::stop_source{};
+    auto* context = new (std::nothrow) WorkerContext{
+        this,
+        {offer.id, offer.command, offer.timeoutSeconds},
+        stopSource_.get_token()};
+    if (createThread == nullptr || context == nullptr) {
+        delete context;
+        const std::lock_guard lock(mutex_);
+        completion_ = AsyncCommandCompletion{"worker_failed", std::nullopt};
+        return;
+    }
+
+    worker_ = createThread(
+        nullptr,
+        0,
+        WorkerThread,
+        context,
+        0,
+        nullptr);
+    if (worker_ == nullptr) {
+        delete context;
         const std::lock_guard lock(mutex_);
         completion_ = AsyncCommandCompletion{"worker_failed", std::nullopt};
     }
@@ -154,9 +211,7 @@ void CommandTask::Acknowledge(
     }
 
     if (completed) {
-        if (worker_.joinable()) {
-            worker_.join();
-        }
+        JoinWorker();
         const std::lock_guard lock(mutex_);
         taskId_.clear();
         pendingInput_.clear();

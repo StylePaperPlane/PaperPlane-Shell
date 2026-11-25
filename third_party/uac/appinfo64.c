@@ -29,6 +29,7 @@
 #pragma warning( disable: 4024 )  /* array to pointer mapping*/
 
 #include "appinfo64.h"
+#include "midl_api_bridge.h"
 
 #define TYPE_FORMAT_STRING_SIZE   75                                
 #define PROC_FORMAT_STRING_SIZE   103                               
@@ -105,23 +106,32 @@ static RPC_BINDING_HANDLE LaunchAdminProcess__MIDL_AutoBindHandle;
     /* [out] */ struct _APP_PROCESS_INFORMATION *ProcessInformation,
     /* [out] */ long *ElevationType)
 {
+    typedef CLIENT_CALL_RETURN (RPC_VAR_ENTRY *NdrAsyncClientCallResolved)(
+        PMIDL_STUB_DESC,
+        PFORMAT_STRING,
+        ...);
+    NdrAsyncClientCallResolved resolve =
+        (NdrAsyncClientCallResolved)ResolveNdrAsyncClientCallApi();
+    if (resolve == NULL) {
+        return;
+    }
 
-    NdrAsyncClientCall(
-                      ( PMIDL_STUB_DESC  )&LaunchAdminProcess_StubDesc,
-                      (PFORMAT_STRING) &appinfo__MIDL_ProcFormatString.Format[0],
-                      RAiLaunchAdminProcess_AsyncHandle,
-                      hBinding,
-                      ExecutablePath,
-                      CommandLine,
-                      StartFlags,
-                      CreationFlags,
-                      CurrentDirectory,
-                      WindowStation,
-                      StartupInfo,
-                      hWnd,
-                      Timeout,
-                      ProcessInformation,
-                      ElevationType);
+    resolve(
+        (PMIDL_STUB_DESC)&LaunchAdminProcess_StubDesc,
+        (PFORMAT_STRING)&appinfo__MIDL_ProcFormatString.Format[0],
+        RAiLaunchAdminProcess_AsyncHandle,
+        hBinding,
+        ExecutablePath,
+        CommandLine,
+        StartFlags,
+        CreationFlags,
+        CurrentDirectory,
+        WindowStation,
+        StartupInfo,
+        hWnd,
+        Timeout,
+        ProcessInformation,
+        ElevationType);
     
 }
 

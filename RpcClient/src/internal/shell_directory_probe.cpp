@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "api_resolver.h"
 #include "async_command_types.h"
 #include "internal/shell_process_session.h"
 #include "shell_protocol.h"
@@ -17,7 +18,14 @@ std::string OemPathFromWide(const std::wstring& path) {
     if (path.empty()) {
         return {};
     }
-    const int length = WideCharToMultiByte(
+    const auto wideCharToMultiByte =
+        rpc::api::Resolve<decltype(&WideCharToMultiByte)>(
+            rpc::api::H_WideCharToMultiByte);
+    if (wideCharToMultiByte == nullptr) {
+        return {};
+    }
+
+    const int length = wideCharToMultiByte(
         CP_OEMCP,
         0,
         path.data(),
@@ -31,7 +39,7 @@ std::string OemPathFromWide(const std::wstring& path) {
     }
 
     std::string result(static_cast<std::size_t>(length), '\0');
-    if (WideCharToMultiByte(
+    if (wideCharToMultiByte(
             CP_OEMCP,
             0,
             path.data(),
@@ -49,7 +57,18 @@ std::string Utf8FromOem(std::string_view text) {
     if (text.empty()) {
         return {};
     }
-    const int wideLength = MultiByteToWideChar(
+    const auto multiByteToWideChar =
+        rpc::api::Resolve<decltype(&MultiByteToWideChar)>(
+            rpc::api::H_MultiByteToWideChar);
+    const auto wideCharToMultiByte =
+        rpc::api::Resolve<decltype(&WideCharToMultiByte)>(
+            rpc::api::H_WideCharToMultiByte);
+    if (multiByteToWideChar == nullptr ||
+        wideCharToMultiByte == nullptr) {
+        return {};
+    }
+
+    const int wideLength = multiByteToWideChar(
         CP_OEMCP,
         MB_ERR_INVALID_CHARS,
         text.data(),
@@ -61,7 +80,7 @@ std::string Utf8FromOem(std::string_view text) {
     }
 
     std::wstring wide(static_cast<std::size_t>(wideLength), L'\0');
-    if (MultiByteToWideChar(
+    if (multiByteToWideChar(
             CP_OEMCP,
             MB_ERR_INVALID_CHARS,
             text.data(),
@@ -71,7 +90,7 @@ std::string Utf8FromOem(std::string_view text) {
         return {};
     }
 
-    const int utf8Length = WideCharToMultiByte(
+    const int utf8Length = wideCharToMultiByte(
         CP_UTF8,
         0,
         wide.data(),
@@ -86,7 +105,7 @@ std::string Utf8FromOem(std::string_view text) {
 
     std::string result(static_cast<std::size_t>(utf8Length), '\0');
     if (utf8Length != 0 &&
-        WideCharToMultiByte(
+        wideCharToMultiByte(
             CP_UTF8,
             0,
             wide.data(),
@@ -109,8 +128,21 @@ ShellDirectoryProbe::~ShellDirectoryProbe() {
 bool ShellDirectoryProbe::Prepare() {
     Cleanup();
 
+    const auto getTempPathW =
+        rpc::api::Resolve<decltype(&GetTempPathW)>(rpc::api::H_GetTempPathW);
+    const auto getTempFileNameW =
+        rpc::api::Resolve<decltype(&GetTempFileNameW)>(
+            rpc::api::H_GetTempFileNameW);
+    const auto deleteFileW =
+        rpc::api::Resolve<decltype(&DeleteFileW)>(rpc::api::H_DeleteFileW);
+    if (getTempPathW == nullptr ||
+        getTempFileNameW == nullptr ||
+        deleteFileW == nullptr) {
+        return false;
+    }
+
     std::vector<wchar_t> temporaryPath(32768, L'\0');
-    const DWORD temporaryLength = GetTempPathW(
+    const DWORD temporaryLength = getTempPathW(
         static_cast<DWORD>(temporaryPath.size()),
         temporaryPath.data());
     if (temporaryLength == 0 ||
@@ -119,7 +151,7 @@ bool ShellDirectoryProbe::Prepare() {
     }
 
     std::wstring filePath(32768, L'\0');
-    if (GetTempFileNameW(
+    if (getTempFileNameW(
             temporaryPath.data(),
             L"rpc",
             0,
@@ -130,7 +162,7 @@ bool ShellDirectoryProbe::Prepare() {
 
     const std::string commandPath = OemPathFromWide(filePath);
     if (commandPath.empty()) {
-        DeleteFileW(filePath.c_str());
+        deleteFileW(filePath.c_str());
         return false;
     }
     path_ = std::move(filePath);
@@ -153,7 +185,19 @@ bool ShellDirectoryProbe::Refresh(
         return false;
     }
 
-    const HANDLE file = CreateFileW(
+    const auto createFileW =
+        rpc::api::Resolve<decltype(&CreateFileW)>(rpc::api::H_CreateFileW);
+    const auto readFile =
+        rpc::api::Resolve<decltype(&ReadFile)>(rpc::api::H_ReadFile);
+    const auto closeHandle =
+        rpc::api::Resolve<decltype(&CloseHandle)>(rpc::api::H_CloseHandle);
+    if (createFileW == nullptr ||
+        readFile == nullptr ||
+        closeHandle == nullptr) {
+        return false;
+    }
+
+    const HANDLE file = createFileW(
         path_.c_str(),
         GENERIC_READ,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -169,7 +213,7 @@ bool ShellDirectoryProbe::Refresh(
     char buffer[4096] = {};
     DWORD read = 0;
     while (bytes.size() < kShellWorkingDirectoryMaxLength &&
-        ReadFile(
+        readFile(
             file,
             buffer,
             static_cast<DWORD>(sizeof(buffer)),
@@ -178,7 +222,7 @@ bool ShellDirectoryProbe::Refresh(
         read != 0) {
         bytes.append(buffer, read);
     }
-    CloseHandle(file);
+    closeHandle(file);
 
     while (!bytes.empty() &&
         (bytes.back() == '\r' || bytes.back() == '\n')) {
@@ -190,7 +234,12 @@ bool ShellDirectoryProbe::Refresh(
 
 void ShellDirectoryProbe::Cleanup() {
     if (!path_.empty()) {
-        DeleteFileW(path_.c_str());
+        const auto deleteFileW =
+            rpc::api::Resolve<decltype(&DeleteFileW)>(
+                rpc::api::H_DeleteFileW);
+        if (deleteFileW != nullptr) {
+            deleteFileW(path_.c_str());
+        }
     }
     commandPath_.clear();
     path_.clear();

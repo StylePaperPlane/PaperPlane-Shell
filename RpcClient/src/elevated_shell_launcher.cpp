@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "elevated_shell_launcher.h"
 
+#include "api_resolver.h"
 #include "current_token_shell_launcher.h"
 #include "diag_log.h"
 #include "privilege.h"
@@ -14,8 +15,18 @@ public:
 
     ~ImpersonationLease() {
         if (token_ != NULL) {
-            RevertToSelf();
-            CloseHandle(token_);
+            const auto revertToSelf =
+                rpc::api::Resolve<decltype(&RevertToSelf)>(
+                    rpc::api::H_RevertToSelf);
+            const auto closeHandle =
+                rpc::api::Resolve<decltype(&CloseHandle)>(
+                    rpc::api::H_CloseHandle);
+            if (revertToSelf != nullptr) {
+                revertToSelf();
+            }
+            if (closeHandle != nullptr) {
+                closeHandle(token_);
+            }
         }
     }
 
@@ -48,8 +59,17 @@ ShellLaunchResult ElevatedShellLauncher::Launch(
         return currentTokenLauncher.Launch(spec);
     }
 
+    const auto createProcessWithTokenW =
+        rpc::api::Resolve<decltype(&CreateProcessWithTokenW)>(
+            rpc::api::H_CreateProcessWithTokenW);
+    const auto getLastError =
+        rpc::api::Resolve<decltype(&GetLastError)>(rpc::api::H_GetLastError);
+    if (createProcessWithTokenW == nullptr || getLastError == nullptr) {
+        return currentTokenLauncher.Launch(spec);
+    }
+
     ImpersonationLease lease(token);
-    const BOOL created = CreateProcessWithTokenW(
+    const BOOL created = createProcessWithTokenW(
         token,
         LOGON_WITH_PROFILE,
         spec.application,
@@ -68,7 +88,7 @@ ShellLaunchResult ElevatedShellLauncher::Launch(
 
     DEBUG_OUTPUT(
         "[AGENT] CreateProcessWithTokenW failed (",
-        GetLastError(),
+        getLastError(),
         "); falling back to current user token.\n");
     return currentTokenLauncher.Launch(spec);
 }

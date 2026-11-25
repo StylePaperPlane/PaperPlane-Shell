@@ -29,7 +29,7 @@
     <ClInclude Include="..\shared\diagnostics\console_output.h">
       <Filter>头文件\Shared</Filter>
     </ClInclude>
-    <ClInclude Include="..\shared\rpc\async_command_types.h">
+    <ClInclude Include="..\shared\rpc\include\async_command_types.h">
       <Filter>头文件\Shared</Filter>
     </ClInclude>
     <ClInclude Include="include\console_command.h">

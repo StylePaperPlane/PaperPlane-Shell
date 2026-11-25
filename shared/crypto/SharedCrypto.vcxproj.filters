@@ -11,12 +11,12 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="aes_cbc.cpp"><Filter>源文件</Filter></ClCompile>
-    <ClCompile Include="aes_core.cpp"><Filter>源文件</Filter></ClCompile>
+    <ClCompile Include="src\aes_cbc.cpp"><Filter>源文件</Filter></ClCompile>
+    <ClCompile Include="src\aes_core.cpp"><Filter>源文件</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="aes.h"><Filter>头文件</Filter></ClInclude>
-    <ClInclude Include="aes_core.h"><Filter>头文件</Filter></ClInclude>
-    <ClInclude Include="aes_tables.h"><Filter>头文件</Filter></ClInclude>
+    <ClInclude Include="include\aes.h"><Filter>头文件</Filter></ClInclude>
+    <ClInclude Include="include\aes_core.h"><Filter>头文件</Filter></ClInclude>
+    <ClInclude Include="include\aes_tables.h"><Filter>头文件</Filter></ClInclude>
   </ItemGroup>
 </Project>

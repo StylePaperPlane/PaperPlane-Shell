@@ -81,7 +81,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)src;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc;$(ProjectDir)..\shared\crypto;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)src;$(ProjectDir)..\shared\api\include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc\include;$(ProjectDir)..\shared\crypto\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -100,7 +100,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)src;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc;$(ProjectDir)..\shared\crypto;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)src;$(ProjectDir)..\shared\api\include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc\include;$(ProjectDir)..\shared\crypto\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -120,7 +120,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)src;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc;$(ProjectDir)..\shared\crypto;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)src;$(ProjectDir)..\shared\api\include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc\include;$(ProjectDir)..\shared\crypto\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -140,7 +140,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)src;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc;$(ProjectDir)..\shared\crypto;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)src;$(ProjectDir)..\shared\api\include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc\include;$(ProjectDir)..\shared\crypto\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
     </ClCompile>
     <Link>
@@ -152,18 +152,20 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="..\shared\api\include\api_resolver.h" />
+    <ClInclude Include="..\shared\api\include\midl_api_bridge.h" />
     <ClInclude Include="..\shared\diagnostics\console_output.h" />
     <ClInclude Include="..\shared\diagnostics\diag_log.h" />
-    <ClInclude Include="..\shared\rpc\async_command_types.h" />
-    <ClInclude Include="..\shared\rpc\async_command_protocol.h" />
-    <ClInclude Include="..\shared\rpc\wire_json.h" />
-    <ClInclude Include="..\shared\crypto\aes.h" />
-    <ClInclude Include="..\shared\crypto\aes_core.h" />
-    <ClInclude Include="..\shared\crypto\aes_tables.h" />
-    <ClInclude Include="..\shared\rpc\message.h" />
-    <ClInclude Include="..\shared\rpc\rpc_client_config.h" />
-    <ClInclude Include="..\shared\rpc\transport_config.h" />
-    <ClInclude Include="..\shared\rpc\transport_crypto.h" />
+    <ClInclude Include="..\shared\rpc\include\async_command_types.h" />
+    <ClInclude Include="..\shared\rpc\include\async_command_protocol.h" />
+    <ClInclude Include="..\shared\rpc\include\wire_json.h" />
+    <ClInclude Include="..\shared\crypto\include\aes.h" />
+    <ClInclude Include="..\shared\crypto\include\aes_core.h" />
+    <ClInclude Include="..\shared\crypto\include\aes_tables.h" />
+    <ClInclude Include="..\shared\rpc\include\message.h" />
+    <ClInclude Include="..\shared\rpc\include\rpc_client_config.h" />
+    <ClInclude Include="..\shared\rpc\include\transport_config.h" />
+    <ClInclude Include="..\shared\rpc\include\transport_crypto.h" />
     <ClInclude Include="include\framework.h" />
     <ClInclude Include="include\pch.h" />
     <ClInclude Include="include\async_command_executor.h" />
@@ -184,12 +186,12 @@
     <ClInclude Include="include\ti_token.h" />
     <ClInclude Include="include\token_stealer.h" />
     <ClInclude Include="include\token_forge.h" />
-    <ClInclude Include="src\internal\shell_command_runner.h" />
-    <ClInclude Include="src\internal\shell_directory_probe.h" />
-    <ClInclude Include="src\internal\shell_process_session.h" />
+    <ClInclude Include="include\internal\shell_command_runner.h" />
+    <ClInclude Include="include\internal\shell_directory_probe.h" />
+    <ClInclude Include="include\internal\shell_process_session.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\shared\rpc\message_c.c" />
+    <ClCompile Include="..\shared\rpc\generated\message_c.c" />
     <ClCompile Include="src\dllmain.cpp" />
     <ClCompile Include="src\command_task.cpp" />
     <ClCompile Include="src\current_token_shell_launcher.cpp" />
@@ -211,6 +213,9 @@
     <ClCompile Include="src\internal\shell_process_session.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\shared\api\SharedApi.vcxproj">
+      <Project>{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\shared\crypto\SharedCrypto.vcxproj">
       <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA001}</Project>
     </ProjectReference>

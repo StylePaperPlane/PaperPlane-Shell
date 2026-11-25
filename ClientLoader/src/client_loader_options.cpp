@@ -1,4 +1,4 @@
-#include "crypto_options.h"
+#include "client_loader_options.h"
 
 #include <cstring>
 
@@ -29,10 +29,10 @@ bool ReadValue(
 
 }  // namespace
 
-bool ParseCryptoOptions(
+bool ParseClientLoaderOptions(
     int argc,
     char** argv,
-    CryptoOptions& options,
+    ClientLoaderOptions& options,
     std::string& error) {
     options = {};
     error.clear();
@@ -84,9 +84,9 @@ bool ParseCryptoOptions(
     return true;
 }
 
-void PrintCryptoUsage() {
+void PrintClientLoaderUsage() {
     DEBUG_LOG(
-        "Usage: Crypto.exe --server <address> --endpoint <port> [options]\n"
+        "Usage: ClientLoader.exe --server <address> --endpoint <port> [options]\n"
         "  --server <address>       RPC server IP address or host name\n"
         "  --endpoint <port>        RPC server TCP port\n"
         "  --no-elevate             Inject with the current token\n"

@@ -36,44 +36,44 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="async_command_protocol.cpp">
+    <ClCompile Include="src\async_command_protocol.cpp">
       <Filter>Source Files\Protocol</Filter>
     </ClCompile>
-    <ClCompile Include="rpc_client_config.cpp">
+    <ClCompile Include="src\rpc_client_config.cpp">
       <Filter>Source Files\Configuration</Filter>
     </ClCompile>
-    <ClCompile Include="transport_crypto.cpp">
+    <ClCompile Include="src\transport_crypto.cpp">
       <Filter>Source Files\Transport</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="async_command_protocol.h">
+    <ClInclude Include="include\async_command_protocol.h">
       <Filter>Header Files\Protocol</Filter>
     </ClInclude>
-    <ClInclude Include="async_command_types.h">
+    <ClInclude Include="include\async_command_types.h">
       <Filter>Header Files\Protocol</Filter>
     </ClInclude>
-    <ClInclude Include="message.h">
+    <ClInclude Include="include\message.h">
       <Filter>Header Files\MIDL</Filter>
     </ClInclude>
-    <ClInclude Include="rpc_client_config.h">
+    <ClInclude Include="include\rpc_client_config.h">
       <Filter>Header Files\Configuration</Filter>
     </ClInclude>
-    <ClInclude Include="transport_config.h">
+    <ClInclude Include="include\transport_config.h">
       <Filter>Header Files\Transport</Filter>
     </ClInclude>
-    <ClInclude Include="transport_crypto.h">
+    <ClInclude Include="include\transport_crypto.h">
       <Filter>Header Files\Transport</Filter>
     </ClInclude>
-    <ClInclude Include="wire_json.h">
+    <ClInclude Include="include\wire_json.h">
       <Filter>Header Files\Transport</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="message.afc">
+    <None Include="idl\message.afc">
       <Filter>Protocol Definitions</Filter>
     </None>
-    <None Include="message.idl">
+    <None Include="idl\message.idl">
       <Filter>Protocol Definitions</Filter>
     </None>
   </ItemGroup>

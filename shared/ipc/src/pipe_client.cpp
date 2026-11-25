@@ -1,6 +1,6 @@
 #include "pipe_client.h"
 
-#include "pipe_transport.h"
+#include "internal/pipe_transport.h"
 
 #include <atomic>
 #include <chrono>
@@ -9,7 +9,7 @@
 #include <mutex>
 #include <thread>
 
-#include "pipe_protocol.h"
+#include "internal/pipe_protocol.h"
 
 namespace server_ipc {
 

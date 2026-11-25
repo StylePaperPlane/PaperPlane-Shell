@@ -44,7 +44,9 @@ cl /nologo /std:c++20 /EHsc /utf-8 /MT ^
     /I"%repo%\shared\control" ^
     /I"%repo%\shared\ipc\include" ^
     /I"%repo%\RpcServerCore\core\include" ^
-    /I"%repo%\shared\rpc" ^
+    /I"%repo%\shared\api\include" ^
+    /I"%repo%\shared\rpc\include" ^
+    /I"%repo%\shared\crypto\include" ^
     /I"%repo%\shared\diagnostics" ^
     "%repo%\RpcClient\tests\async_command_regression.cpp" ^
     "%repo%\RpcClient\src\command_task.cpp" ^
@@ -53,10 +55,11 @@ cl /nologo /std:c++20 /EHsc /utf-8 /MT ^
     "%repo%\RpcServerCore\core\src\command_registry.cpp" ^
     "%repo%\RpcConsoleServer\src\console_command.cpp" ^
     "%repo%\RpcConsoleServer\src\console_renderer.cpp" ^
-    "%repo%\shared\rpc\async_command_protocol.cpp" ^
-    "%repo%\shared\rpc\transport_crypto.cpp" ^
-    "%repo%\shared\crypto\aes_cbc.cpp" ^
-    "%repo%\shared\crypto\aes_core.cpp" ^
+    "%repo%\shared\rpc\src\async_command_protocol.cpp" ^
+    "%repo%\shared\rpc\src\transport_crypto.cpp" ^
+    "%repo%\shared\api\src\api_resolver.cpp" ^
+    "%repo%\shared\crypto\src\aes_cbc.cpp" ^
+    "%repo%\shared\crypto\src\aes_core.cpp" ^
     /Fe:async_command_regression.exe
 exit /b %errorlevel%
 '@

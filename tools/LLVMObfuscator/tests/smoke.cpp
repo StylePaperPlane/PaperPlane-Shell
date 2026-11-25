@@ -1,4 +1,4 @@
-#include "../../shared/diagnostics/diag_log.h"
+#include "../../../shared/diagnostics/diag_log.h"
 
 __declspec(noinline) int ObfuscationProbe(int value, int limit) {
     int result = value ^ 0x13579BDF;

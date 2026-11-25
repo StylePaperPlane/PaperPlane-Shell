@@ -4,9 +4,11 @@
 #include <deque>
 #include <mutex>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <string_view>
-#include <thread>
+
+#include <Windows.h>
 
 #include "async_command_executor.h"
 #include "async_command_types.h"
@@ -26,8 +28,11 @@ public:
     bool HasActiveTask() const;
 
 private:
+    struct WorkerContext;
+    static DWORD WINAPI WorkerThread(LPVOID parameter);
     void AppendOutput(std::string_view output);
     std::optional<std::string> TakeInput();
+    void JoinWorker();
 
     AsyncCommandExecutor& executor_;
     std::string taskId_;
@@ -40,5 +45,6 @@ private:
     bool pendingTruncation_ = false;
     bool truncated_ = false;
     std::optional<AsyncCommandCompletion> completion_;
-    std::jthread worker_;
+    std::stop_source stopSource_;
+    HANDLE worker_ = nullptr;
 };

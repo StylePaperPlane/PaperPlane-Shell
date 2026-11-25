@@ -26,10 +26,10 @@
     <ClInclude Include="include\pipe_config.h">
       <Filter>头文件\公共接口</Filter>
     </ClInclude>
-    <ClInclude Include="src\pipe_protocol.h">
+    <ClInclude Include="include\internal\pipe_protocol.h">
       <Filter>头文件\内部实现</Filter>
     </ClInclude>
-    <ClInclude Include="src\pipe_transport.h">
+    <ClInclude Include="include\internal\pipe_transport.h">
       <Filter>头文件\内部实现</Filter>
     </ClInclude>
   </ItemGroup>

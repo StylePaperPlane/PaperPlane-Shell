@@ -13,9 +13,11 @@
 #include <cwchar>
 #include <iterator>
 
-#include "api_table.h"
+#include "api_resolver.h"
 #include "diag_log.h"
-#include "xor_strings.h"
+#include "obfuscated_string.h"
+
+using namespace rpc::api;
 
 #if defined(_M_X64)
 #include "appinfo64.h"
@@ -50,7 +52,7 @@ typedef BOOL(WINAPI* Process32NextWFn)(HANDLE, LPPROCESSENTRY32W);
 // produced a new process.
 template <typename T>
 T Api(ApiHash hash) {
-    return ResolveApi<T>(hash);
+    return Resolve<T>(hash);
 }
 
 DWORD CountInstancesOfImage(const wchar_t* path) {
@@ -110,6 +112,12 @@ bool WaitForNewInstance(const wchar_t* path, DWORD baseline, DWORD timeoutMs) {
 // copy through runas is exactly how a normal user elevates an application.
 // This is a user-visible prompt by design, not a bypass.
 bool TryConsentElevation(const wchar_t* executablePath, DWORD baseline) {
+    const auto getLastError = Api<decltype(&GetLastError)>(H_GetLastError);
+    const auto closeHandle = Api<decltype(&CloseHandle)>(H_CloseHandle);
+    if (getLastError == nullptr || closeHandle == nullptr) {
+        return false;
+    }
+
     SHELLEXECUTEINFOW executeInfo{};
     executeInfo.cbSize = sizeof(executeInfo);
     executeInfo.fMask = SEE_MASK_NOCLOSEPROCESS;
@@ -118,7 +126,7 @@ bool TryConsentElevation(const wchar_t* executablePath, DWORD baseline) {
     executeInfo.nShow = SW_SHOWNORMAL;
 
     if (!ShellExecuteExW(&executeInfo)) {
-        const DWORD error = GetLastError();
+        const DWORD error = getLastError();
         DEBUG_ERROR(
             "stage=uac_method method=consent result=failed error=",
             error,
@@ -127,7 +135,7 @@ bool TryConsentElevation(const wchar_t* executablePath, DWORD baseline) {
     }
 
     if (executeInfo.hProcess != nullptr) {
-        CloseHandle(executeInfo.hProcess);
+        closeHandle(executeInfo.hProcess);
     }
 
     const bool confirmed = WaitForNewInstance(executablePath, baseline, 20000);

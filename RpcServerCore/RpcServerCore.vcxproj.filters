@@ -86,22 +86,22 @@
     <ClInclude Include="..\shared\control\server_event_sink.h">
       <Filter>Header Files\Shared\Control</Filter>
     </ClInclude>
-    <ClInclude Include="..\shared\rpc\async_command_protocol.h">
+    <ClInclude Include="..\shared\rpc\include\async_command_protocol.h">
       <Filter>Header Files\Shared\RPC</Filter>
     </ClInclude>
-    <ClInclude Include="..\shared\rpc\async_command_types.h">
+    <ClInclude Include="..\shared\rpc\include\async_command_types.h">
       <Filter>Header Files\Shared\RPC</Filter>
     </ClInclude>
-    <ClInclude Include="..\shared\rpc\message.h">
+    <ClInclude Include="..\shared\rpc\include\message.h">
       <Filter>Header Files\Shared\RPC</Filter>
     </ClInclude>
-    <ClInclude Include="..\shared\rpc\transport_config.h">
+    <ClInclude Include="..\shared\rpc\include\transport_config.h">
       <Filter>Header Files\Shared\RPC</Filter>
     </ClInclude>
-    <ClInclude Include="..\shared\rpc\transport_crypto.h">
+    <ClInclude Include="..\shared\rpc\include\transport_crypto.h">
       <Filter>Header Files\Shared\RPC</Filter>
     </ClInclude>
-    <ClInclude Include="..\shared\rpc\wire_json.h">
+    <ClInclude Include="..\shared\rpc\include\wire_json.h">
       <Filter>Header Files\Shared\RPC</Filter>
     </ClInclude>
   </ItemGroup>
@@ -124,7 +124,7 @@
     <ClCompile Include="core\src\rpc_service.cpp">
       <Filter>Source Files\Core\RPC</Filter>
     </ClCompile>
-    <ClCompile Include="..\shared\rpc\message_s.c">
+    <ClCompile Include="..\shared\rpc\generated\message_s.c">
       <Filter>Source Files\Shared\RPC</Filter>
     </ClCompile>
     <ClCompile Include="$(IntDir)message_s.c">

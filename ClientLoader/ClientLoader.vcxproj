@@ -22,7 +22,7 @@
     <VCProjectVersion>17.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
     <ProjectGuid>{79bf3c06-8622-4cd5-a776-29798df0c393}</ProjectGuid>
-    <RootNamespace>Crypto</RootNamespace>
+    <RootNamespace>ClientLoader</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -79,7 +79,7 @@
       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc;$(ProjectDir)..\third_party\uac;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\shared\api\include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc\include;$(ProjectDir)..\third_party\uac;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -95,7 +95,7 @@
       <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc;$(ProjectDir)..\third_party\uac;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\shared\api\include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc\include;$(ProjectDir)..\third_party\uac;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -112,7 +112,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc;$(ProjectDir)..\third_party\uac;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\shared\api\include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc\include;$(ProjectDir)..\third_party\uac;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -128,7 +128,7 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc;$(ProjectDir)..\third_party\uac;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\shared\api\include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc\include;$(ProjectDir)..\third_party\uac;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <DebugInformationFormat>None</DebugInformationFormat>
     </ClCompile>
@@ -141,22 +141,25 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\third_party\uac\appinfo64.c" Condition="'$(Platform)'=='x64'" />
-    <ClCompile Include="src\api_table.cpp" />
-    <ClCompile Include="src\crypto_options.cpp" />
+    <ClCompile Include="src\client_loader_options.cpp" />
     <ClCompile Include="src\injector.cpp" />
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\uac.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="include\api_table.h" />
-    <ClInclude Include="include\crypto_options.h" />
+    <ClInclude Include="include\client_loader_options.h" />
+    <ClInclude Include="..\shared\api\include\api_resolver.h" />
+    <ClInclude Include="..\shared\api\include\midl_api_bridge.h" />
+    <ClInclude Include="..\shared\api\include\obfuscated_string.h" />
     <ClInclude Include="..\shared\diagnostics\diag_log.h" />
     <ClInclude Include="include\injector.h" />
     <ClInclude Include="include\uac.h" />
-    <ClInclude Include="..\shared\rpc\rpc_client_config.h" />
-    <ClInclude Include="include\xor_strings.h" />
+    <ClInclude Include="..\shared\rpc\include\rpc_client_config.h" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\shared\api\SharedApi.vcxproj">
+      <Project>{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\shared\rpc\SharedRpc.vcxproj">
       <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}</Project>
     </ProjectReference>

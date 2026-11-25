@@ -59,7 +59,7 @@
   <PropertyGroup>
     <OutDir>$(RpcInjectionRoot)artifacts\bin\$(Platform)\$(Configuration)\server\</OutDir>
     <IntDir>$(RpcInjectionRoot)artifacts\obj\$(Platform)\$(Configuration)\server\$(ProjectName)\</IntDir>
-    <TargetName>Host</TargetName>
+    <TargetName>ConsoleHost</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -68,7 +68,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(ProjectDir)..\shared\control;$(ProjectDir)..\shared\ipc\include;$(ProjectDir)include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\shared\control;$(ProjectDir)..\shared\ipc\include;$(ProjectDir)include;$(ProjectDir)..\shared\diagnostics;$(ProjectDir)..\shared\rpc\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -106,7 +106,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\shared\diagnostics\console_output.h" />
-    <ClInclude Include="..\shared\rpc\async_command_types.h" />
+    <ClInclude Include="..\shared\rpc\include\async_command_types.h" />
     <ClInclude Include="include\console_command.h" />
     <ClInclude Include="include\console_host.h" />
     <ClInclude Include="include\console_renderer.h" />

@@ -9,11 +9,13 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RpcServerCore", "RpcServerC
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RpcClient", "RpcClient\RpcClient.vcxproj", "{CB473C09-6A0B-4229-A0CA-E62833C6C818}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Crypto", "Crypto\Crypto.vcxproj", "{79BF3C06-8622-4CD5-A776-29798DF0C393}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClientLoader", "ClientLoader\ClientLoader.vcxproj", "{79BF3C06-8622-4CD5-A776-29798DF0C393}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SharedCrypto", "shared\crypto\SharedCrypto.vcxproj", "{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA001}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SharedRpc", "shared\rpc\SharedRpc.vcxproj", "{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SharedApi", "shared\api\SharedApi.vcxproj", "{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ServerIpc", "shared\ipc\ServerIpc.vcxproj", "{48D918D3-5A0D-4224-9E5C-65168638F7AE}"
 EndProject
@@ -81,6 +83,14 @@ Global
 		{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}.Release|x64.Build.0 = Release|x64
 		{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}.Release|x86.ActiveCfg = Release|Win32
 		{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}.Release|x86.Build.0 = Release|Win32
+		{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}.Debug|x64.ActiveCfg = Debug|x64
+		{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}.Debug|x64.Build.0 = Debug|x64
+		{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}.Debug|x86.ActiveCfg = Debug|Win32
+		{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}.Debug|x86.Build.0 = Debug|Win32
+		{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}.Release|x64.ActiveCfg = Release|x64
+		{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}.Release|x64.Build.0 = Release|x64
+		{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}.Release|x86.ActiveCfg = Release|Win32
+		{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}.Release|x86.Build.0 = Release|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

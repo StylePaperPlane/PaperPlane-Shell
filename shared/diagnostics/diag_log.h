@@ -28,6 +28,7 @@ inline void WriteDebug(const Args&... args) {
     std::ostringstream message;
     (message << ... << args);
     OutputDebugStringA(message.str().c_str());
+    std::cerr << message.str() << std::flush;
 }
 
 inline std::string Narrow(const wchar_t* value) {

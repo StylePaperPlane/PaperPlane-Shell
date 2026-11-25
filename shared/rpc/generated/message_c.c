@@ -31,6 +31,7 @@
 #include <string.h>
 
 #include "message.h"
+#include "midl_api_bridge.h"
 
 #define TYPE_FORMAT_STRING_SIZE   15                                
 #define PROC_FORMAT_STRING_SIZE   43                                
@@ -157,13 +158,23 @@ void JsonCall(
     /* [string][in] */ unsigned char *jsonInput,
     /* [string][out] */ unsigned char **jsonOutput)
 {
+    typedef CLIENT_CALL_RETURN (RPC_VAR_ENTRY *NdrClientCall2Resolved)(
+        PMIDL_STUB_DESC,
+        PFORMAT_STRING,
+        ...);
+    NdrClientCall2Resolved resolve =
+        (NdrClientCall2Resolved)ResolveNdrClientCall2Api();
+    if (resolve == NULL) {
+        *jsonOutput = NULL;
+        return;
+    }
 
-    NdrClientCall2(
-                  ( PMIDL_STUB_DESC  )&MessageRPC_StubDesc,
-                  (PFORMAT_STRING) &message__MIDL_ProcFormatString.Format[0],
-                  IDL_handle,
-                  jsonInput,
-                  jsonOutput);
+    resolve(
+        (PMIDL_STUB_DESC)&MessageRPC_StubDesc,
+        (PFORMAT_STRING)&message__MIDL_ProcFormatString.Format[0],
+        IDL_handle,
+        jsonInput,
+        jsonOutput);
     
 }
 

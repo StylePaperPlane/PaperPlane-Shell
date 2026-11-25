@@ -1,6 +1,6 @@
 #include "pipe_server.h"
 
-#include "pipe_transport.h"
+#include "internal/pipe_transport.h"
 #include <sddl.h>
 
 #include <atomic>
@@ -10,7 +10,7 @@
 #include <thread>
 #include <vector>
 
-#include "pipe_protocol.h"
+#include "internal/pipe_protocol.h"
 
 #pragma comment(lib, "Advapi32.lib")
 

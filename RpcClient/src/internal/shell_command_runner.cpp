@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "api_resolver.h"
 #include "internal/shell_process_session.h"
 #include "shell_protocol.h"
 #include "shell_stream_decoder.h"
@@ -35,6 +36,19 @@ AsyncCommandCompletion ShellCommandRunner::Run(
             shell_.LastErrorValue()};
     }
 
+    const auto getTickCount64 =
+        rpc::api::Resolve<decltype(&GetTickCount64)>(
+            rpc::api::H_GetTickCount64);
+    const auto getLastError =
+        rpc::api::Resolve<decltype(&GetLastError)>(rpc::api::H_GetLastError);
+    const auto sleep =
+        rpc::api::Resolve<decltype(&Sleep)>(rpc::api::H_Sleep);
+    if (getTickCount64 == nullptr ||
+        getLastError == nullptr ||
+        sleep == nullptr) {
+        return {"startup_failed", std::nullopt, ERROR_PROC_NOT_FOUND};
+    }
+
     const auto& promptToken = shell_.PromptToken();
     const std::string marker = BuildShellMarker(invocation.taskId);
     if (!shell_.WriteLine(
@@ -44,7 +58,7 @@ AsyncCommandCompletion ShellCommandRunner::Run(
         return {"input_failed", std::nullopt, error};
     }
 
-    const ULONGLONG start = GetTickCount64();
+    const ULONGLONG start = getTickCount64();
     const ULONGLONG timeoutMs =
         1000ULL * invocation.timeoutSeconds.value_or(0);
     ShellStreamDecoder decoder;
@@ -58,7 +72,7 @@ AsyncCommandCompletion ShellCommandRunner::Run(
             return {"cancelled", std::nullopt};
         }
         if (timeoutMs != 0 &&
-            GetTickCount64() - start >= timeoutMs) {
+            getTickCount64() - start >= timeoutMs) {
             shell_.Stop();
             return {"timed_out", std::nullopt};
         }
@@ -175,7 +189,7 @@ AsyncCommandCompletion ShellCommandRunner::Run(
 
             DWORD exitCode = 0;
             const bool gotExitCode = shell_.ExitCode(exitCode);
-            const DWORD error = gotExitCode ? 0 : GetLastError();
+            const DWORD error = gotExitCode ? 0 : getLastError();
             shell_.Stop();
             return {
                 "shell_exited",
@@ -185,6 +199,6 @@ AsyncCommandCompletion ShellCommandRunner::Run(
                 error};
         }
 
-        Sleep(kPollIntervalMs);
+        sleep(kPollIntervalMs);
     }
 }

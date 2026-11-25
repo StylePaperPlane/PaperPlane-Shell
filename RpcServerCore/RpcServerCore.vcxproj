@@ -59,7 +59,7 @@
   <PropertyGroup>
     <OutDir>$(RpcInjectionRoot)artifacts\bin\$(Platform)\$(Configuration)\server\</OutDir>
     <IntDir>$(RpcInjectionRoot)artifacts\obj\$(Platform)\$(Configuration)\server\$(ProjectName)\</IntDir>
-    <TargetName>Core</TargetName>
+    <TargetName>RpcServerCore</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -68,7 +68,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(ProjectDir)..\shared\control;$(ProjectDir)..\shared\ipc\include;$(ProjectDir)core\include;$(ProjectDir)..\shared\rpc;$(ProjectDir)..\shared\crypto;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\shared\api\include;$(ProjectDir)..\shared\control;$(ProjectDir)..\shared\ipc\include;$(ProjectDir)core\include;$(ProjectDir)..\shared\rpc\include;$(ProjectDir)..\shared\crypto\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -88,7 +88,7 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\shared\rpc\message_s.c" Condition="'$(Platform)'=='x64'" />
+    <ClCompile Include="..\shared\rpc\generated\message_s.c" Condition="'$(Platform)'=='x64'" />
     <ClCompile Include="app\main.cpp" />
     <ClCompile Include="core\src\client_directory.cpp" />
     <ClCompile Include="core\src\command_registry.cpp" />
@@ -99,12 +99,12 @@
   <ItemGroup>
     <ClInclude Include="..\shared\control\server_control.h" />
     <ClInclude Include="..\shared\control\server_event_sink.h" />
-    <ClInclude Include="..\shared\rpc\async_command_protocol.h" />
-    <ClInclude Include="..\shared\rpc\async_command_types.h" />
-    <ClInclude Include="..\shared\rpc\message.h" />
-    <ClInclude Include="..\shared\rpc\transport_config.h" />
-    <ClInclude Include="..\shared\rpc\transport_crypto.h" />
-    <ClInclude Include="..\shared\rpc\wire_json.h" />
+    <ClInclude Include="..\shared\rpc\include\async_command_protocol.h" />
+    <ClInclude Include="..\shared\rpc\include\async_command_types.h" />
+    <ClInclude Include="..\shared\rpc\include\message.h" />
+    <ClInclude Include="..\shared\rpc\include\transport_config.h" />
+    <ClInclude Include="..\shared\rpc\include\transport_crypto.h" />
+    <ClInclude Include="..\shared\rpc\include\wire_json.h" />
     <ClInclude Include="core\include\client_directory.h" />
     <ClInclude Include="core\include\client_state.h" />
     <ClInclude Include="core\include\command_registry.h" />
@@ -114,6 +114,9 @@
     <ClInclude Include="core\include\server_state.h" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\shared\api\SharedApi.vcxproj">
+      <Project>{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\shared\crypto\SharedCrypto.vcxproj">
       <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA001}</Project>
     </ProjectReference>
@@ -126,7 +129,7 @@
   </ItemGroup>
   <Import Project="$(ProjectDir)..\build\LLVM.Release.props" Condition="Exists('$(ProjectDir)..\build\LLVM.Release.props')" />
   <ItemGroup Condition="'$(Platform)'=='Win32'">
-    <Midl Include="..\shared\rpc\message.idl">
+    <Midl Include="..\shared\rpc\idl\message.idl">
       <TargetEnvironment>Win32</TargetEnvironment>
       <OutputDirectory>$(IntDir)</OutputDirectory>
       <HeaderFileName>$(IntDir)message.h</HeaderFileName>

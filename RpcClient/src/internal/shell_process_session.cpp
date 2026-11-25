@@ -3,6 +3,7 @@
 
 #include <utility>
 
+#include "api_resolver.h"
 #include "elevated_shell_launcher.h"
 #include "shell_protocol.h"
 
@@ -27,7 +28,15 @@ bool ShellProcessSession::Start() {
         return false;
     }
 
-    promptToken_ = CreateShellPromptToken(GetCurrentProcessId());
+    const auto getCurrentProcessId =
+        rpc::api::Resolve<decltype(&GetCurrentProcessId)>(
+            rpc::api::H_GetCurrentProcessId);
+    if (getCurrentProcessId == nullptr) {
+        Stop();
+        return false;
+    }
+
+    promptToken_ = CreateShellPromptToken(getCurrentProcessId());
     if (!WriteLine(BuildShellPromptCommand(promptToken_)) ||
         !WaitForReady()) {
         Stop();
@@ -60,10 +69,20 @@ bool ShellProcessSession::WaitForReady() {
         return true;
     }
 
-    const ULONGLONG deadline = GetTickCount64() + 5000;
+    const auto getTickCount64 =
+        rpc::api::Resolve<decltype(&GetTickCount64)>(
+            rpc::api::H_GetTickCount64);
+    const auto sleep =
+        rpc::api::Resolve<decltype(&Sleep)>(rpc::api::H_Sleep);
+    if (getTickCount64 == nullptr || sleep == nullptr) {
+        ready_ = false;
+        return false;
+    }
+
+    const ULONGLONG deadline = getTickCount64() + 5000;
     std::string output;
     output.swap(pendingRead_);
-    while (GetTickCount64() < deadline) {
+    while (getTickCount64() < deadline) {
         const auto prompt = FindShellToken(output, promptToken_);
         if (prompt) {
             pendingRead_ = output.substr(*prompt + promptToken_.size());
@@ -79,7 +98,7 @@ bool ShellProcessSession::WaitForReady() {
             ready_ = false;
             return false;
         }
-        Sleep(kPollIntervalMs);
+        sleep(kPollIntervalMs);
     }
     ready_ = false;
     return false;

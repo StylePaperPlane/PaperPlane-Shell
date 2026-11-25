@@ -1,9 +1,9 @@
-#include "pipe_transport.h"
+#include "internal/pipe_transport.h"
 
 #include <algorithm>
 #include <stdexcept>
 
-#include "pipe_protocol.h"
+#include "internal/pipe_protocol.h"
 #include "pipe_config.h"
 
 namespace server_ipc {

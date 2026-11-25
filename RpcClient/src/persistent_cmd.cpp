@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 
+#include "api_resolver.h"
 #include "internal/shell_command_runner.h"
 #include "internal/shell_directory_probe.h"
 #include "internal/shell_process_session.h"
@@ -24,9 +25,16 @@ PersistentCmd::~PersistentCmd() {
 bool PersistentCmd::Init() {
     Cleanup();
 
+    const auto getCurrentProcessId =
+        rpc::api::Resolve<decltype(&GetCurrentProcessId)>(
+            rpc::api::H_GetCurrentProcessId);
+    if (getCurrentProcessId == nullptr) {
+        return false;
+    }
+
     ++shellGeneration_;
     shellInstanceId_ =
-        CreateShellInstanceId(GetCurrentProcessId());
+        CreateShellInstanceId(getCurrentProcessId());
     {
         const std::lock_guard lock(directoryMutex_);
         shellDirectory_ = {

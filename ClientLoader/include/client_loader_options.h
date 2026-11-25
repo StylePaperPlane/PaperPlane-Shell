@@ -2,7 +2,7 @@
 
 #include <string>
 
-struct CryptoOptions {
+struct ClientLoaderOptions {
     std::string serverAddress;
     std::string endpoint;
     bool requestElevation = true;
@@ -10,10 +10,10 @@ struct CryptoOptions {
     bool showHelp = false;
 };
 
-bool ParseCryptoOptions(
+bool ParseClientLoaderOptions(
     int argc,
     char** argv,
-    CryptoOptions& options,
+    ClientLoaderOptions& options,
     std::string& error);
 
-void PrintCryptoUsage();
+void PrintClientLoaderUsage();

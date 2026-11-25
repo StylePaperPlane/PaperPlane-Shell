@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
         control.Disconnect();
         return result;
     } catch (const std::exception& error) {
-        std::fprintf(stderr, "[HOST] %s\nStart Core.exe first.\n", error.what());
+        std::fprintf(stderr, "[HOST] %s\nStart RpcServerCore.exe first.\n", error.what());
         control.Disconnect();
         return 1;
     }

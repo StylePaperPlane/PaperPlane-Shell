@@ -41,16 +41,19 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="include\api_table.h">
+    <ClInclude Include="..\shared\api\include\api_resolver.h">
       <Filter>头文件\Bootstrap</Filter>
     </ClInclude>
-    <ClInclude Include="include\crypto_options.h">
+    <ClInclude Include="..\shared\api\include\midl_api_bridge.h">
+      <Filter>头文件\Bootstrap</Filter>
+    </ClInclude>
+    <ClInclude Include="include\client_loader_options.h">
       <Filter>头文件\Configuration</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\diagnostics\diag_log.h">
       <Filter>头文件\Diagnostics</Filter>
     </ClInclude>
-    <ClInclude Include="include\xor_strings.h">
+    <ClInclude Include="..\shared\api\include\obfuscated_string.h">
       <Filter>头文件\Bootstrap</Filter>
     </ClInclude>
     <ClInclude Include="include\injector.h">
@@ -59,15 +62,12 @@
     <ClInclude Include="include\uac.h">
       <Filter>头文件\UAC</Filter>
     </ClInclude>
-    <ClInclude Include="..\shared\rpc\rpc_client_config.h">
+    <ClInclude Include="..\shared\rpc\include\rpc_client_config.h">
       <Filter>头文件\Configuration</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\api_table.cpp">
-      <Filter>源文件\Bootstrap</Filter>
-    </ClCompile>
-    <ClCompile Include="src\crypto_options.cpp">
+    <ClCompile Include="src\client_loader_options.cpp">
       <Filter>源文件\Configuration</Filter>
     </ClCompile>
     <ClCompile Include="src\injector.cpp">

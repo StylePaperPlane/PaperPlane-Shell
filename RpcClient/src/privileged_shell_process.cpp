@@ -3,16 +3,28 @@
 
 #include <algorithm>
 
+#include "api_resolver.h"
 #include "diag_log.h"
 #include "shell_process_launcher.h"
 
 namespace {
 
-void CloseIfValid(HANDLE& handle) {
+using CloseHandleFn = decltype(&::CloseHandle);
+using GetLastErrorFn = decltype(&::GetLastError);
+
+void CloseIfValid(HANDLE& handle, CloseHandleFn closeHandle) {
     if (handle != NULL) {
-        CloseHandle(handle);
+        if (closeHandle != nullptr) {
+            closeHandle(handle);
+        }
         handle = NULL;
     }
+}
+
+DWORD CurrentLastError(GetLastErrorFn getLastError) {
+    return getLastError != nullptr
+        ? getLastError()
+        : ERROR_PROC_NOT_FOUND;
 }
 
 }  // namespace
@@ -29,22 +41,39 @@ bool PrivilegedShellProcess::Start() {
     Stop();
     lastError_ = ERROR_SUCCESS;
 
+    const auto createPipe =
+        rpc::api::Resolve<decltype(&CreatePipe)>(rpc::api::H_CreatePipe);
+    const auto setHandleInformation =
+        rpc::api::Resolve<decltype(&SetHandleInformation)>(
+            rpc::api::H_SetHandleInformation);
+    const auto getLastError =
+        rpc::api::Resolve<decltype(&GetLastError)>(rpc::api::H_GetLastError);
+    const auto closeHandle =
+        rpc::api::Resolve<decltype(&CloseHandle)>(rpc::api::H_CloseHandle);
+    if (createPipe == nullptr ||
+        setHandleInformation == nullptr ||
+        getLastError == nullptr ||
+        closeHandle == nullptr) {
+        lastError_ = ERROR_PROC_NOT_FOUND;
+        return false;
+    }
+
     SECURITY_ATTRIBUTES securityAttributes{};
     securityAttributes.nLength = sizeof(securityAttributes);
     securityAttributes.bInheritHandle = TRUE;
 
-    if (!CreatePipe(&stdoutRead_, &stdoutWrite_, &securityAttributes, 0)) {
-        lastError_ = GetLastError();
+    if (!createPipe(&stdoutRead_, &stdoutWrite_, &securityAttributes, 0)) {
+        lastError_ = CurrentLastError(getLastError);
         return false;
     }
-    SetHandleInformation(stdoutRead_, HANDLE_FLAG_INHERIT, 0);
+    setHandleInformation(stdoutRead_, HANDLE_FLAG_INHERIT, 0);
 
-    if (!CreatePipe(&stdinRead_, &stdinWrite_, &securityAttributes, 0)) {
-        lastError_ = GetLastError();
+    if (!createPipe(&stdinRead_, &stdinWrite_, &securityAttributes, 0)) {
+        lastError_ = CurrentLastError(getLastError);
         Reset();
         return false;
     }
-    SetHandleInformation(stdinWrite_, HANDLE_FLAG_INHERIT, 0);
+    setHandleInformation(stdinWrite_, HANDLE_FLAG_INHERIT, 0);
 
     STARTUPINFOW startupInfo{};
     startupInfo.cb = sizeof(startupInfo);
@@ -71,9 +100,9 @@ bool PrivilegedShellProcess::Start() {
         return false;
     }
 
-    CloseIfValid(stdoutWrite_);
-    CloseIfValid(stdinRead_);
-    CloseIfValid(processInfo_.hThread);
+    CloseIfValid(stdoutWrite_, closeHandle);
+    CloseIfValid(stdinRead_, closeHandle);
+    CloseIfValid(processInfo_.hThread, closeHandle);
     return true;
 }
 
@@ -81,12 +110,22 @@ bool PrivilegedShellProcess::IsRunning(DWORD* exitCode) const {
     if (processInfo_.hProcess == NULL) {
         return false;
     }
-    const DWORD wait = WaitForSingleObject(processInfo_.hProcess, 0);
+    const auto waitForSingleObject =
+        rpc::api::Resolve<decltype(&WaitForSingleObject)>(
+            rpc::api::H_WaitForSingleObject);
+    const auto getExitCodeProcess =
+        rpc::api::Resolve<decltype(&GetExitCodeProcess)>(
+            rpc::api::H_GetExitCodeProcess);
+    if (waitForSingleObject == nullptr || getExitCodeProcess == nullptr) {
+        return false;
+    }
+
+    const DWORD wait = waitForSingleObject(processInfo_.hProcess, 0);
     if (wait == WAIT_TIMEOUT) {
         return true;
     }
     if (wait == WAIT_OBJECT_0 && exitCode != nullptr) {
-        (void)GetExitCodeProcess(processInfo_.hProcess, exitCode);
+        (void)getExitCodeProcess(processInfo_.hProcess, exitCode);
     }
     return false;
 }
@@ -95,10 +134,23 @@ bool PrivilegedShellProcess::ExitCode(DWORD& exitCode) const {
     if (processInfo_.hProcess == NULL) {
         return false;
     }
-    return GetExitCodeProcess(processInfo_.hProcess, &exitCode) != FALSE;
+    const auto getExitCodeProcess =
+        rpc::api::Resolve<decltype(&GetExitCodeProcess)>(
+            rpc::api::H_GetExitCodeProcess);
+    return getExitCodeProcess != nullptr &&
+        getExitCodeProcess(processInfo_.hProcess, &exitCode) != FALSE;
 }
 
 bool PrivilegedShellProcess::WriteLine(std::string_view text) {
+    const auto writeFile =
+        rpc::api::Resolve<decltype(&WriteFile)>(rpc::api::H_WriteFile);
+    const auto getLastError =
+        rpc::api::Resolve<decltype(&GetLastError)>(rpc::api::H_GetLastError);
+    if (writeFile == nullptr || getLastError == nullptr) {
+        lastError_ = ERROR_PROC_NOT_FOUND;
+        return false;
+    }
+
     AcquireSRWLockExclusive(&stdinLock_);
     if (stdinWrite_ == NULL) {
         ReleaseSRWLockExclusive(&stdinLock_);
@@ -112,14 +164,14 @@ bool PrivilegedShellProcess::WriteLine(std::string_view text) {
     while (offset < line.size()) {
         DWORD written = 0;
         const DWORD remaining = static_cast<DWORD>(line.size() - offset);
-        if (!WriteFile(
+        if (!writeFile(
                 stdinWrite_,
                 line.data() + offset,
                 remaining,
                 &written,
                 nullptr) ||
             written == 0) {
-            lastError_ = GetLastError();
+            lastError_ = CurrentLastError(getLastError);
             ReleaseSRWLockExclusive(&stdinLock_);
             return false;
         }
@@ -137,15 +189,28 @@ ShellReadResult PrivilegedShellProcess::Read(
         return ShellReadResult::Closed;
     }
 
+    const auto peekNamedPipe =
+        rpc::api::Resolve<decltype(&PeekNamedPipe)>(rpc::api::H_PeekNamedPipe);
+    const auto readFile =
+        rpc::api::Resolve<decltype(&ReadFile)>(rpc::api::H_ReadFile);
+    const auto getLastError =
+        rpc::api::Resolve<decltype(&GetLastError)>(rpc::api::H_GetLastError);
+    if (peekNamedPipe == nullptr ||
+        readFile == nullptr ||
+        getLastError == nullptr) {
+        lastError_ = ERROR_PROC_NOT_FOUND;
+        return ShellReadResult::Error;
+    }
+
     DWORD available = 0;
-    if (!PeekNamedPipe(
+    if (!peekNamedPipe(
             stdoutRead_,
             nullptr,
             0,
             nullptr,
             &available,
             nullptr)) {
-        lastError_ = GetLastError();
+        lastError_ = CurrentLastError(getLastError);
         return lastError_ == ERROR_BROKEN_PIPE
             ? ShellReadResult::Closed
             : ShellReadResult::Error;
@@ -157,13 +222,13 @@ ShellReadResult PrivilegedShellProcess::Read(
     const DWORD size = (std::min)(available, maximumBytes);
     std::string chunk(size, '\0');
     DWORD read = 0;
-    if (!ReadFile(
+    if (!readFile(
             stdoutRead_,
             chunk.data(),
             size,
             &read,
             nullptr)) {
-        lastError_ = GetLastError();
+        lastError_ = CurrentLastError(getLastError);
         return lastError_ == ERROR_BROKEN_PIPE
             ? ShellReadResult::Closed
             : ShellReadResult::Error;
@@ -178,19 +243,31 @@ DWORD PrivilegedShellProcess::LastErrorValue() const {
 }
 
 void PrivilegedShellProcess::Stop() {
+    const auto terminateProcess =
+        rpc::api::Resolve<decltype(&TerminateProcess)>(
+            rpc::api::H_TerminateProcess);
+    const auto waitForSingleObject =
+        rpc::api::Resolve<decltype(&WaitForSingleObject)>(
+            rpc::api::H_WaitForSingleObject);
     if (processInfo_.hProcess != NULL) {
-        TerminateProcess(processInfo_.hProcess, 0);
-        WaitForSingleObject(processInfo_.hProcess, 2000);
+        if (terminateProcess != nullptr) {
+            terminateProcess(processInfo_.hProcess, 0);
+        }
+        if (waitForSingleObject != nullptr) {
+            waitForSingleObject(processInfo_.hProcess, 2000);
+        }
     }
     Reset();
 }
 
 void PrivilegedShellProcess::Reset() {
-    CloseIfValid(stdinWrite_);
-    CloseIfValid(stdinRead_);
-    CloseIfValid(stdoutRead_);
-    CloseIfValid(stdoutWrite_);
-    CloseIfValid(processInfo_.hProcess);
-    CloseIfValid(processInfo_.hThread);
+    const auto closeHandle =
+        rpc::api::Resolve<decltype(&CloseHandle)>(rpc::api::H_CloseHandle);
+    CloseIfValid(stdinWrite_, closeHandle);
+    CloseIfValid(stdinRead_, closeHandle);
+    CloseIfValid(stdoutRead_, closeHandle);
+    CloseIfValid(stdoutWrite_, closeHandle);
+    CloseIfValid(processInfo_.hProcess, closeHandle);
+    CloseIfValid(processInfo_.hThread, closeHandle);
     ZeroMemory(&processInfo_, sizeof(processInfo_));
 }

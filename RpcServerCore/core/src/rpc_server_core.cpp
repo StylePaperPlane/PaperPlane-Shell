@@ -8,6 +8,7 @@
 #include <thread>
 #include <utility>
 
+#include "api_resolver.h"
 #include "client_directory.h"
 #include "client_state.h"
 #include "command_registry.h"
@@ -103,6 +104,11 @@ bool RpcServerCore::Start(ServerEventSink& eventSink) {
     }
     if (impl_->startedOnce.exchange(true)) {
         impl_->lastError = ERROR_ALREADY_INITIALIZED;
+        return false;
+    }
+
+    if (!rpc::api::Initialize()) {
+        impl_->lastError = ERROR_PROC_NOT_FOUND;
         return false;
     }
 

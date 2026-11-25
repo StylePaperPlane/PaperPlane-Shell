@@ -1,13 +1,21 @@
 #pragma once
 
 #include <cstddef>
-#include <type_traits>
 
-static constexpr unsigned char kXorKey = 0x5A;
+namespace rpc::api {
+
+inline constexpr unsigned char kStringObfuscationKey = 0x5A;
 
 inline char* XorDecrypt(char* buffer, size_t length) {
     for (size_t index = 0; index < length; ++index) {
-        buffer[index] ^= kXorKey;
+        buffer[index] ^= kStringObfuscationKey;
+    }
+    return buffer;
+}
+
+inline wchar_t* XorDecrypt(wchar_t* buffer, size_t length) {
+    for (size_t index = 0; index < length; ++index) {
+        buffer[index] ^= kStringObfuscationKey;
     }
     return buffer;
 }
@@ -28,13 +36,14 @@ inline void SecureWipe(wchar_t (&buffer)[Capacity]) {
     }
 }
 
-template <size_t Capacity, unsigned char Key = kXorKey>
+template <size_t Capacity, unsigned char Key = kStringObfuscationKey>
 class ObfuscatedAscii {
 public:
     constexpr ObfuscatedAscii(const char (&plaintext)[Capacity]) : data_{} {
         static_assert(Capacity > 0);
         for (size_t index = 0; index < Capacity; ++index) {
-            data_[index] = static_cast<unsigned char>(plaintext[index]) ^ Key;
+            data_[index] =
+                static_cast<unsigned char>(plaintext[index]) ^ Key;
         }
     }
 
@@ -68,12 +77,7 @@ private:
     unsigned char data_[Capacity];
 };
 
-template <size_t Capacity, unsigned char Key = kXorKey>
+template <size_t Capacity, unsigned char Key = kStringObfuscationKey>
 using WideObfuscatedAscii = ObfuscatedAscii<Capacity, Key>;
 
-inline wchar_t* XorDecrypt(wchar_t* buffer, size_t length) {
-    for (size_t index = 0; index < length; ++index) {
-        buffer[index] ^= kXorKey;
-    }
-    return buffer;
-}
+}  // namespace rpc::api

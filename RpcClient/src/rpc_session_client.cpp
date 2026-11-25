@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "api_resolver.h"
 #include "async_command_protocol.h"
 #include "diag_log.h"
 #include "message.h"
@@ -68,11 +69,21 @@ RpcReply Call(RPC_BINDING_HANDLE binding, const std::string& json) {
 }
 
 std::string BuildClientId() {
+    const auto getComputerNameA =
+        rpc::api::Resolve<decltype(&GetComputerNameA)>(
+            rpc::api::H_GetComputerNameA);
+    const auto getCurrentProcessId =
+        rpc::api::Resolve<decltype(&GetCurrentProcessId)>(
+            rpc::api::H_GetCurrentProcessId);
+    if (getComputerNameA == nullptr || getCurrentProcessId == nullptr) {
+        return {};
+    }
+
     char computerName[MAX_COMPUTERNAME_LENGTH + 1] = {};
     DWORD size = sizeof(computerName);
-    GetComputerNameA(computerName, &size);
+    getComputerNameA(computerName, &size);
     return std::string(computerName) + "_" +
-        std::to_string(GetCurrentProcessId());
+        std::to_string(getCurrentProcessId());
 }
 
 }  // namespace
@@ -83,8 +94,31 @@ RpcSessionClient::RpcSessionClient(
     : commandTask_(executor),
       clientId_(BuildClientId()),
       config_(config) {
+    const auto rpcStringBindingComposeW =
+        rpc::api::Resolve<decltype(&RpcStringBindingComposeW)>(
+            rpc::api::H_RpcStringBindingComposeW);
+    const auto rpcBindingFromStringBindingW =
+        rpc::api::Resolve<decltype(&RpcBindingFromStringBindingW)>(
+            rpc::api::H_RpcBindingFromStringBindingW);
+    const auto rpcBindingSetOption =
+        rpc::api::Resolve<decltype(&RpcBindingSetOption)>(
+            rpc::api::H_RpcBindingSetOption);
+    const auto rpcBindingFree =
+        rpc::api::Resolve<decltype(&RpcBindingFree)>(
+            rpc::api::H_RpcBindingFree);
+    const auto rpcStringFreeW =
+        rpc::api::Resolve<decltype(&RpcStringFreeW)>(
+            rpc::api::H_RpcStringFreeW);
+    if (rpcStringBindingComposeW == nullptr ||
+        rpcBindingFromStringBindingW == nullptr ||
+        rpcBindingSetOption == nullptr ||
+        rpcBindingFree == nullptr ||
+        rpcStringFreeW == nullptr) {
+        return;
+    }
+
     RPC_WSTR stringBinding = nullptr;
-    const RPC_STATUS status = RpcStringBindingComposeW(
+    const RPC_STATUS status = rpcStringBindingComposeW(
         nullptr,
         reinterpret_cast<RPC_WSTR>(
             const_cast<wchar_t*>(rpcconfig::kProtocolW)),
@@ -98,21 +132,26 @@ RpcSessionClient::RpcSessionClient(
         return;
     }
 
-    if (RpcBindingFromStringBindingW(stringBinding, &binding_) != RPC_S_OK) {
+    if (rpcBindingFromStringBindingW(stringBinding, &binding_) != RPC_S_OK) {
         binding_ = nullptr;
-    } else if (RpcBindingSetOption(
+    } else if (rpcBindingSetOption(
                    binding_,
                    RPC_C_OPT_CALL_TIMEOUT,
                    rpcconfig::kRpcResponseTimeoutMs) != RPC_S_OK) {
-        RpcBindingFree(&binding_);
+        rpcBindingFree(&binding_);
     }
 
-    RpcStringFreeW(&stringBinding);
+    rpcStringFreeW(&stringBinding);
 }
 
 RpcSessionClient::~RpcSessionClient() {
     if (binding_ != nullptr) {
-        RpcBindingFree(&binding_);
+        const auto rpcBindingFree =
+            rpc::api::Resolve<decltype(&RpcBindingFree)>(
+                rpc::api::H_RpcBindingFree);
+        if (rpcBindingFree != nullptr) {
+            rpcBindingFree(&binding_);
+        }
     }
 }
 

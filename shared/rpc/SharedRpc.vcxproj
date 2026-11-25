@@ -68,7 +68,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\crypto;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\crypto\include;$(ProjectDir)..\api\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -79,7 +79,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\crypto;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\crypto\include;$(ProjectDir)..\api\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -90,7 +90,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\crypto;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\crypto\include;$(ProjectDir)..\api\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -101,28 +101,31 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\crypto;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)..\crypto\include;$(ProjectDir)..\api\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="async_command_protocol.cpp" />
-    <ClCompile Include="rpc_client_config.cpp" />
-    <ClCompile Include="transport_crypto.cpp" />
+    <ClCompile Include="src\async_command_protocol.cpp" />
+    <ClCompile Include="src\rpc_client_config.cpp" />
+    <ClCompile Include="src\transport_crypto.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="async_command_protocol.h" />
-    <ClInclude Include="async_command_types.h" />
-    <ClInclude Include="message.h" />
-    <ClInclude Include="rpc_client_config.h" />
-    <ClInclude Include="transport_config.h" />
-    <ClInclude Include="transport_crypto.h" />
-    <ClInclude Include="wire_json.h" />
+    <ClInclude Include="include\async_command_protocol.h" />
+    <ClInclude Include="include\async_command_types.h" />
+    <ClInclude Include="include\message.h" />
+    <ClInclude Include="include\rpc_client_config.h" />
+    <ClInclude Include="include\transport_config.h" />
+    <ClInclude Include="include\transport_crypto.h" />
+    <ClInclude Include="include\wire_json.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="message.afc" />
-    <None Include="message.idl" />
+    <None Include="idl\message.afc" />
+    <None Include="idl\message.idl" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\api\SharedApi.vcxproj">
+      <Project>{C3B4D865-1E0E-49D7-BD17-1CD7E8CA9A40}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\crypto\SharedCrypto.vcxproj">
       <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA001}</Project>
     </ProjectReference>
