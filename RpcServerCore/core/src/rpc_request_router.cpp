@@ -54,7 +54,7 @@ std::string RpcRequestRouter::HandleHeartbeat(
     }
 
     const auto poll =
-        state_.commands.Poll(client->id, request.event);
+        state_.commands.Poll(client->id, request.event, request.commandProgress);
     if (poll.report == CommandReportDisposition::Invalid) {
         return protocol::EncodeError("Unexpected command report");
     }

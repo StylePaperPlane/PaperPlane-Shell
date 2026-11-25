@@ -27,6 +27,7 @@ public:
     bool WaitForReady();
     bool IsReady() const;
     bool WriteLine(std::string_view text);
+    bool Interrupt();
     ShellReadResult Read(std::string& bytes, DWORD maximumBytes);
     void AppendPendingRead(std::string_view bytes);
     DWORD LastErrorValue() const;

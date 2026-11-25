@@ -68,7 +68,6 @@ void CommandTask::JoinWorker() {
 
 void CommandTask::Offer(const AsyncCommandOffer& offer) {
     bool startWorker = false;
-    bool stopWorker = false;
 
     {
         const std::lock_guard lock(mutex_);
@@ -77,10 +76,9 @@ void CommandTask::Offer(const AsyncCommandOffer& offer) {
                 return;
             }
             if (offer.cancelRequested) {
-                stopWorker = true;
-            } else if (offer.input && offer.input->id > lastInputId_) {
-                lastInputId_ = offer.input->id;
-                pendingInput_.push_back(offer.input->text);
+                pendingInput_.clear();
+                stopSource_.request_stop();
+                return;
             }
         } else {
             taskId_ = offer.id;
@@ -89,7 +87,8 @@ void CommandTask::Offer(const AsyncCommandOffer& offer) {
             truncated_ = false;
             pendingOutput_.clear();
             pendingInput_.clear();
-            lastInputId_ = 0;
+            progress_ = {taskId_};
+            stopSource_ = std::stop_source{};
             completion_.reset();
             if (offer.cancelRequested) {
                 completion_ = AsyncCommandCompletion{"cancelled", std::nullopt};
@@ -97,21 +96,28 @@ void CommandTask::Offer(const AsyncCommandOffer& offer) {
                 startWorker = true;
             }
         }
+        if (!completion_ && offer.input &&
+            offer.input->id > progress_.receivedInput &&
+            pendingInput_.size() < kAsyncCommandInputQueueLimit) {
+            pendingInput_.push_back(*offer.input);
+            progress_.receivedInput = offer.input->id;
+        }
     }
 
-    if (stopWorker) {
-        stopSource_.request_stop();
-    }
     if (!startWorker) {
         return;
     }
 
     const auto createThread =
         rpc::api::Resolve<decltype(&CreateThread)>(rpc::api::H_CreateThread);
-    stopSource_ = std::stop_source{};
     auto* context = new (std::nothrow) WorkerContext{
         this,
-        {offer.id, offer.command, offer.timeoutSeconds},
+        {offer.id, offer.command, offer.timeoutSeconds,
+            [this](std::uint32_t applied, std::uint32_t idlePrompt) {
+                const std::lock_guard lock(mutex_);
+                progress_.appliedInput = applied;
+                progress_.idlePrompt = idlePrompt;
+            }},
         stopSource_.get_token()};
     if (createThread == nullptr || context == nullptr) {
         delete context;
@@ -135,15 +141,18 @@ void CommandTask::Offer(const AsyncCommandOffer& offer) {
 }
 
 AsyncShellDirectory CommandTask::ShellDirectory() const {
-    return executor_.ShellDirectory();
+    auto directory = executor_.ShellDirectory();
+    const std::lock_guard lock(mutex_);
+    if (!taskId_.empty()) directory.commandProgress = progress_;
+    return directory;
 }
 
-std::optional<std::string> CommandTask::TakeInput() {
+std::optional<AsyncCommandInput> CommandTask::TakeInput() {
     const std::lock_guard lock(mutex_);
     if (pendingInput_.empty()) {
         return std::nullopt;
     }
-    std::string input = std::move(pendingInput_.front());
+    auto input = std::move(pendingInput_.front());
     pendingInput_.pop_front();
     return input;
 }
@@ -215,10 +224,30 @@ void CommandTask::Acknowledge(
         const std::lock_guard lock(mutex_);
         taskId_.clear();
         pendingInput_.clear();
+        progress_ = {};
     }
 }
 
 bool CommandTask::HasActiveTask() const {
     const std::lock_guard lock(mutex_);
     return !taskId_.empty();
+}
+
+void CommandTask::Reset() {
+    if (worker_ != nullptr) {
+        stopSource_.request_stop();
+        JoinWorker();
+    }
+
+    const std::lock_guard lock(mutex_);
+    taskId_.clear();
+    sequence_ = 0;
+    inflight_.reset();
+    pendingOutput_.clear();
+    pendingInput_.clear();
+    progress_ = {};
+    pendingTruncation_ = false;
+    truncated_ = false;
+    completion_.reset();
+    stopSource_ = std::stop_source{};
 }

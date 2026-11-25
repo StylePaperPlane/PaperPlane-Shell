@@ -38,6 +38,9 @@
     <ClInclude Include="include\console_host.h">
       <Filter>头文件\Console</Filter>
     </ClInclude>
+    <ClInclude Include="include\console_input.h">
+      <Filter>头文件\Console</Filter>
+    </ClInclude>
     <ClInclude Include="include\console_renderer.h">
       <Filter>头文件\Console</Filter>
     </ClInclude>
@@ -50,6 +53,9 @@
       <Filter>源文件\Console</Filter>
     </ClCompile>
     <ClCompile Include="src\console_host.cpp">
+      <Filter>源文件\Console</Filter>
+    </ClCompile>
+    <ClCompile Include="src\console_input.cpp">
       <Filter>源文件\Console</Filter>
     </ClCompile>
     <ClCompile Include="src\console_renderer.cpp">

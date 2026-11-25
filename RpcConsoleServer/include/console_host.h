@@ -4,6 +4,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "server_control.h"
 #include "server_event_sink.h"
@@ -12,7 +13,8 @@ class ConsoleHost final : public ServerEventSink {
 public:
     explicit ConsoleHost(ServerControl& control);
 
-    int Run();
+    int Run(class ConsoleInput& input);
+    bool HandleInterrupt();
 
     void OnClientConnected(const ServerClientSnapshot& client) override;
     void OnClientDisconnected(const ServerClientSnapshot& client) override;
@@ -26,6 +28,8 @@ private:
     void PrintClientList() const;
     void PrintStatus() const;
     void PrintPrompt() const;
+    void ClearPrompt() const;
+    bool HasActiveTask() const;
     std::optional<ServerClientSnapshot> SelectedClient() const;
     std::string SelectedClientId() const;
     std::optional<ServerClientSnapshot> ResolveClient(
@@ -35,4 +39,5 @@ private:
     mutable std::mutex selectedMutex_;
     std::optional<ServerClientSnapshot> selectedClient_;
     std::atomic<bool> waitingForInput_{false};
+    mutable std::atomic<bool> promptVisible_{false};
 };

@@ -8,11 +8,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <exception>
 #include <iostream>
 #include <optional>
 #include <string>
 
 #include "console_command.h"
+#include "console_input.h"
+#include "async_command_types.h"
 #include "diag_log.h"
 #include "console_output.h"
 #include "console_renderer.h"
@@ -32,7 +35,8 @@ void PrintInnerHelp() {
     rpc::console::Write(
         std::cout,
         "[SERVER] status、cancel、send <任务ID> <输入>、"
-        "--timeout <秒数> <命令>、exit。\n");
+        "--timeout <秒数> <命令>、leave。\n"
+        "[SERVER] 任务运行中直接输入内容会发送到当前任务。\n");
 }
 
 std::string ControlError(ServerControlStatus status) {
@@ -60,32 +64,32 @@ std::string ControlError(ServerControlStatus status) {
 ConsoleHost::ConsoleHost(ServerControl& control)
     : control_(control) {}
 
-int ConsoleHost::Run() {
+int ConsoleHost::Run(ConsoleInput& consoleInput) {
     rpc::console::Write(
         std::cout,
         "[SERVER] 等待客户端连接...\n");
 
     while (true) {
-        char buffer[4096] = {};
         waitingForInput_ = true;
         if (!SelectedClient()) {
             rpc::console::Write(
                 std::cout,
                 "\nRPC-Async-Client > ");
-        } else {
+            promptVisible_ = true;
+        } else if (!HasActiveTask()) {
             PrintPrompt();
         }
 
-        if (!fgets(buffer, sizeof(buffer), stdin)) {
-            waitingForInput_ = false;
-            if (feof(stdin)) return 0;
-            clearerr(stdin);
-            Sleep(50);
+        std::string input;
+        const auto inputResult = consoleInput.ReadLine(input);
+        waitingForInput_ = false;
+        promptVisible_ = false;
+        if (inputResult == ConsoleInputResult::Interrupt) {
+            HandleInterrupt();
             continue;
         }
-        waitingForInput_ = false;
+        if (inputResult == ConsoleInputResult::End) return 0;
 
-        std::string input(buffer);
         const auto end = input.find_last_not_of(" \n\r\t");
         if (end == std::string::npos) {
             input.clear();
@@ -94,7 +98,10 @@ int ConsoleHost::Run() {
         }
 
         const ConsoleCommand command =
-            ParseConsoleCommand(input, SelectedClient().has_value());
+            ParseConsoleCommand(
+                input,
+                SelectedClient().has_value(),
+                HasActiveTask());
         if (command.kind == ConsoleCommandKind::ExitApplication) {
             return 0;
         }
@@ -102,8 +109,44 @@ int ConsoleHost::Run() {
     }
 }
 
+bool ConsoleHost::HandleInterrupt() {
+    const auto client = SelectedClient();
+    if (!client) {
+        return true;
+    }
+
+    try {
+        ClearPrompt();
+        const auto status = control_.TaskStatus(client->id);
+        if (status && status->phase != "completed") {
+            // Each keypress has its own input sequence. cancelRequested is a
+            // sticky flag and cannot represent multiple interrupts in a shell.
+            if (!control_.SendInput(client->id, status->taskId,
+                    std::string(kAsyncCommandInterruptInput))) {
+                rpc::console::Write(std::cerr,
+                    "\n[HOST] 中断未排队，请等待任务状态更新。\n");
+            }
+            return true;
+        }
+
+        {
+            const std::lock_guard lock(selectedMutex_);
+            selectedClient_.reset();
+        }
+        return true;
+    } catch (const std::exception& error) {
+        rpc::console::Write(
+            std::cerr,
+            "\n[HOST] ",
+            error.what(),
+            '\n');
+        return true;
+    }
+}
+
 void ConsoleHost::OnClientConnected(
     const ServerClientSnapshot& client) {
+    ClearPrompt();
     {
         const std::lock_guard lock(selectedMutex_);
         if (selectedClient_ && selectedClient_->id == client.id) {
@@ -117,15 +160,20 @@ void ConsoleHost::OnClientConnected(
         "] ",
         server_console::SanitizeText(client.id),
         '\n');
+    if (waitingForInput_.load() && SelectedClient() && !HasActiveTask()) {
+        PrintPrompt();
+    }
 }
 
 void ConsoleHost::OnClientDisconnected(
     const ServerClientSnapshot& client) {
+    ClearPrompt();
+    bool selectedClientDropped = false;
     {
         const std::lock_guard lock(selectedMutex_);
         if (selectedClient_ && selectedClient_->id == client.id) {
-            selectedClient_->authenticated = false;
-            selectedClient_->asyncCommandsReady = false;
+            selectedClient_.reset();
+            selectedClientDropped = true;
         }
     }
     rpc::console::Write(
@@ -135,6 +183,14 @@ void ConsoleHost::OnClientDisconnected(
         "] ",
         server_console::SanitizeText(client.id),
         " 已断开连接\n");
+    if (selectedClientDropped && waitingForInput_.load()) {
+        rpc::console::Write(std::cout, "\nRPC-Async-Client > ");
+        promptVisible_ = true;
+    } else if (waitingForInput_.load() &&
+               SelectedClient() &&
+               !HasActiveTask()) {
+        PrintPrompt();
+    }
 }
 
 void ConsoleHost::OnClientStateChanged(
@@ -148,10 +204,11 @@ void ConsoleHost::OnClientStateChanged(
 void ConsoleHost::OnCommandEvent(
     int sessionIndex,
     const AsyncCommandEvent& event) {
+    ClearPrompt();
     server_console::PrintCommandEvent(sessionIndex, event);
-    if (event.kind == AsyncCommandEventKind::Completed &&
-        waitingForInput_.load() &&
-        SelectedClient()) {
+    if (waitingForInput_.load() &&
+        SelectedClient() &&
+        !HasActiveTask()) {
         PrintPrompt();
     }
 }
@@ -171,12 +228,25 @@ void ConsoleHost::PrintPrompt() const {
     if (!client) {
         rpc::console::Write(
             std::cout,
-            "\nRPC-Async-Client > ");
+            "RPC-Async-Client > ");
+        promptVisible_ = true;
         return;
     }
     rpc::console::Write(
         std::cout,
         server_console::FormatShellPrompt(*client));
+    promptVisible_ = true;
+}
+
+void ConsoleHost::ClearPrompt() const {
+    if (promptVisible_.exchange(false)) {
+        rpc::console::Write(std::cout, "\r\x1b[2K");
+    }
+}
+
+bool ConsoleHost::HasActiveTask() const {
+    const auto status = control_.TaskStatus(SelectedClientId());
+    return status && status->phase != "completed";
 }
 
 std::optional<ServerClientSnapshot> ConsoleHost::ResolveClient(
@@ -296,10 +366,17 @@ void ConsoleHost::HandleCommand(const ConsoleCommand& command) {
         } else {
             rpc::console::Write(
                 std::cerr,
-                "[SERVER] 任务不存在、已经取消，或输入过长。\n");
+                "[SERVER] 无法排队输入。请检查任务状态、队列容量和输入长度。\n");
         }
         return;
     case ConsoleCommandKind::RunCommand: {
+        const auto active = control_.TaskStatus(SelectedClientId());
+        if (active && active->phase != "completed") {
+            if (!control_.SendInput(SelectedClientId(), active->taskId, command.command)) {
+                rpc::console::Write(std::cerr, "[SERVER] 无法排队输入，请检查任务状态。\n");
+            }
+            return;
+        }
         const auto result = control_.SubmitCommand(
             SelectedClientId(),
             command.command,

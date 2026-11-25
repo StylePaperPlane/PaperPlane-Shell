@@ -306,9 +306,10 @@ int main(int argc, char** argv) {
     SecureZeroMemory(&clientConfig, sizeof(clientConfig));
 
     if (status == InjectionStatus::Success) {
-        DEBUG_LOG("Injection successful. Keeping process alive. Press Enter to exit...\n");
-        (void)std::cin.get();
-        return 0;
+        DEBUG_LOG("Injection successful. Client agent is running.\n");
+        for (;;) {
+            Sleep(1000);
+        }
     }
 
     switch (status) {

@@ -9,6 +9,7 @@
 #include "internal/shell_process_session.h"
 #include "shell_protocol.h"
 #include "shell_stream_decoder.h"
+#include "shell_session_manager.h"
 
 namespace {
 
@@ -50,9 +51,10 @@ AsyncCommandCompletion ShellCommandRunner::Run(
     }
 
     const auto& promptToken = shell_.PromptToken();
+    ShellSessionManager sessions(promptToken);
+    const auto initialInput = sessions.Submit(invocation.command);
     const std::string marker = BuildShellMarker(invocation.taskId);
-    if (!shell_.WriteLine(
-            BuildShellCommandLine(invocation.command, promptToken))) {
+    if (!shell_.WriteLine(initialInput.text)) {
         const DWORD error = shell_.LastErrorValue();
         shell_.Stop();
         return {"input_failed", std::nullopt, error};
@@ -65,6 +67,12 @@ AsyncCommandCompletion ShellCommandRunner::Run(
     std::string raw;
     bool eof = false;
     bool markerSent = false;
+    std::uint32_t appliedInput = 0;
+    const auto report = [&] {
+        if (invocation.reportProgress) {
+            invocation.reportProgress(appliedInput, sessions.IdlePrompt());
+        }
+    };
 
     while (true) {
         if (stop.stop_requested()) {
@@ -75,16 +83,6 @@ AsyncCommandCompletion ShellCommandRunner::Run(
             getTickCount64() - start >= timeoutMs) {
             shell_.Stop();
             return {"timed_out", std::nullopt};
-        }
-
-        if (takeInput) {
-            if (auto input = takeInput()) {
-                if (!shell_.WriteLine(*input)) {
-                    const DWORD error = shell_.LastErrorValue();
-                    shell_.Stop();
-                    return {"input_failed", std::nullopt, error};
-                }
-            }
         }
 
         if (!eof) {
@@ -100,41 +98,48 @@ AsyncCommandCompletion ShellCommandRunner::Run(
         }
 
         if (!markerSent && !eof) {
-            const auto prompt = FindShellToken(raw, promptToken);
-            if (prompt) {
-                if (!decoder.Append(
-                        std::string_view(raw).substr(0, *prompt),
-                        onOutput) ||
-                    !decoder.Complete(onOutput)) {
+            const auto output = sessions.Consume(raw);
+            if (output.readyDepth) report();
+            if (!decoder.Append(output.text, onOutput)) {
+                shell_.Stop();
+                return {"invalid_output", std::nullopt,
+                    ERROR_NO_UNICODE_TRANSLATION};
+            }
+            if (output.readyDepth == 0) {
+                if (!decoder.Complete(onOutput)) {
                     shell_.Stop();
                     return {
                         "invalid_output",
                         std::nullopt,
                         ERROR_NO_UNICODE_TRANSLATION};
                 }
-                raw.erase(0, *prompt + promptToken.size());
                 if (!shell_.WriteLine(BuildShellMarkerCommand(marker))) {
                     const DWORD error = shell_.LastErrorValue();
                     shell_.Stop();
                     return {"input_failed", std::nullopt, error};
                 }
                 markerSent = true;
-            } else {
-                const std::size_t safeLength =
-                    raw.size() -
-                    PendingShellTokenPrefixLength(raw, promptToken);
-                if (safeLength != 0) {
-                    if (!decoder.Append(
-                            std::string_view(raw).substr(0, safeLength),
-                            onOutput)) {
-                        shell_.Stop();
-                        return {
-                            "invalid_output",
-                            std::nullopt,
-                            ERROR_NO_UNICODE_TRANSLATION};
-                    }
-                    raw.erase(0, safeLength);
+            }
+        }
+
+        // Observe the prompt before interpreting the next input. The completion
+        // handshake owns stdin once the root prompt has returned.
+        if (!markerSent && !eof && takeInput) {
+            if (auto input = takeInput()) {
+                const auto action = sessions.ApplyInput(*input);
+                bool sent = true;
+                if (action.kind == ShellInputKind::Interrupt) {
+                    sent = shell_.Interrupt();
+                } else if (action.kind == ShellInputKind::Line) {
+                    sent = shell_.WriteLine(action.text);
                 }
+                if (!sent) {
+                    const DWORD error = shell_.LastErrorValue();
+                    shell_.Stop();
+                    return {"input_failed", std::nullopt, error};
+                }
+                appliedInput = input->id;
+                report();
             }
         }
 

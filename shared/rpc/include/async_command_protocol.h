@@ -8,7 +8,7 @@
 
 namespace async_command_protocol {
 
-inline constexpr std::string_view kProtocol = "async-command-v1";
+inline constexpr std::string_view kProtocol = "async-command-v2";
 
 enum class RequestKind {
     Authenticate,
@@ -28,6 +28,7 @@ struct Request {
     bool asyncCommandsSupported = false;
     std::optional<AsyncCommandEvent> event;
     std::optional<AsyncShellDirectory> directory;
+    std::optional<AsyncCommandProgress> commandProgress;
 };
 
 struct HeartbeatResponse {

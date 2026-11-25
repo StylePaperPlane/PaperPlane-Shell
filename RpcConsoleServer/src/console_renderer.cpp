@@ -8,17 +8,56 @@
 namespace server_console {
 
 std::string SanitizeText(std::string text) {
-    for (char& character : text) {
+    std::string result;
+    result.reserve(text.size());
+    for (std::size_t index = 0; index < text.size(); ++index) {
+        const auto character = text[index];
+        if (character == '\x1b') {
+            if (index + 1 < text.size() && text[index + 1] == '[') {
+                index += 2;
+                while (index < text.size()) {
+                    const auto byte =
+                        static_cast<unsigned char>(text[index]);
+                    if (byte >= 0x40 && byte <= 0x7e) {
+                        break;
+                    }
+                    ++index;
+                }
+                continue;
+            }
+            if (index + 1 < text.size() && text[index + 1] == ']') {
+                index += 2;
+                while (index < text.size()) {
+                    if (text[index] == '\a') {
+                        break;
+                    }
+                    if (text[index] == '\x1b' &&
+                        index + 1 < text.size() &&
+                        text[index + 1] == '\\') {
+                        ++index;
+                        break;
+                    }
+                    ++index;
+                }
+                continue;
+            }
+            if (index + 1 < text.size()) {
+                ++index;
+            }
+            continue;
+        }
+
         const auto byte = static_cast<unsigned char>(character);
         if ((byte < 32 &&
                 character != '\r' &&
                 character != '\n' &&
                 character != '\t') ||
             byte == 127) {
-            character = '?';
+            continue;
         }
+        result.push_back(character);
     }
-    return text;
+    return result;
 }
 
 std::string FormatShellPrompt(const ServerClientSnapshot& client) {
@@ -29,7 +68,7 @@ std::string FormatShellPrompt(const ServerClientSnapshot& client) {
     const std::string path = directoryKnown
         ? SanitizeText(client.shellDirectory.workingDirectory)
         : std::string("路径未知");
-    return "\n\x1b[93m(" + SanitizeText(client.id) +
+    return "\x1b[93m(" + SanitizeText(client.id) +
         ")\x1b[0m \x1b[92m" + path + ">\x1b[0m ";
 }
 
@@ -37,7 +76,7 @@ void PrintCommandEvent(int session, const AsyncCommandEvent& event) {
     switch (event.kind) {
     case AsyncCommandEventKind::Accepted:
         DEBUG_LOG(
-            "\n[",
+            "[",
             session,
             " / ",
             event.taskId,

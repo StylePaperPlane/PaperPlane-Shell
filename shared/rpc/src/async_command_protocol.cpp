@@ -188,7 +188,8 @@ std::optional<AsyncCommandOffer> DecodeOffer(const std::string& json) {
 
     const auto inputId = Field(json, "input_id");
     const auto inputText = Field(json, "input_text");
-    if (inputId.has_value() != inputText.has_value()) {
+    const auto inputPrompt = Field(json, "input_idle_prompt");
+    if (inputId.has_value() != inputText.has_value() || (inputPrompt && !inputId)) {
         return std::nullopt;
     }
     if (inputId) {
@@ -197,7 +198,13 @@ std::optional<AsyncCommandOffer> DecodeOffer(const std::string& json) {
             inputText->size() > kAsyncCommandInputMaxLength) {
             return std::nullopt;
         }
-        offer.input = AsyncCommandInput{*requestId, std::move(*inputText)};
+        std::uint32_t idlePrompt = 0;
+        if (inputPrompt) {
+            const auto value = ParsePositiveNumber(*inputPrompt);
+            if (!value || *inputText != kAsyncCommandInterruptInput) return std::nullopt;
+            idlePrompt = *value;
+        }
+        offer.input = AsyncCommandInput{*requestId, std::move(*inputText), idlePrompt};
     }
     return offer;
 }
@@ -263,6 +270,24 @@ std::optional<Request> DecodeRequest(
     const auto version = Field(json, "protocol");
     request.asyncCommandsSupported = version == kProtocol;
     if (request.asyncCommandsSupported) {
+        const auto progressTask = Field(json, "progress_job");
+        const auto received = Field(json, "input_received");
+        const auto applied = Field(json, "input_applied");
+        const auto prompt = Field(json, "idle_prompt");
+        if (progressTask || received || applied || prompt) {
+            const auto receivedId = received ? ParseLargeNumber(*received) : std::nullopt;
+            const auto appliedId = applied ? ParseLargeNumber(*applied) : std::nullopt;
+            const auto idlePrompt = prompt ? ParsePositiveNumber(*prompt) : std::nullopt;
+            if (!progressTask || !ValidTaskId(*progressTask) ||
+                !receivedId || *receivedId > UINT32_MAX ||
+                !appliedId || *appliedId > *receivedId || (prompt && !idlePrompt)) {
+                error = "Invalid command progress";
+                return std::nullopt;
+            }
+            request.commandProgress = AsyncCommandProgress{
+                *progressTask, static_cast<std::uint32_t>(*receivedId),
+                static_cast<std::uint32_t>(*appliedId), idlePrompt.value_or(0)};
+        }
         if (Field(json, "shell_instance")) {
             request.directory = DecodeDirectory(json);
             if (!request.directory) {
@@ -300,7 +325,7 @@ std::string EncodeHeartbeatRequest(
     AddField(json, "type", "heartbeat");
     AddField(json, "protocol", kProtocol);
     AddField(json, "id", clientId);
-    if (directory) {
+    if (directory && !directory->instanceId.empty()) {
         AddField(json, "shell_instance", directory->instanceId);
         AddField(
             json,
@@ -311,6 +336,15 @@ std::string EncodeHeartbeatRequest(
                 json,
                 "working_directory",
                 directory->workingDirectory);
+        }
+    }
+    if (directory && directory->commandProgress) {
+        const auto& progress = *directory->commandProgress;
+        AddField(json, "progress_job", progress.taskId);
+        AddField(json, "input_received", std::to_string(progress.receivedInput));
+        AddField(json, "input_applied", std::to_string(progress.appliedInput));
+        if (progress.idlePrompt != 0) {
+            AddField(json, "idle_prompt", std::to_string(progress.idlePrompt));
         }
     }
     if (event) {
@@ -405,6 +439,9 @@ std::string EncodeHeartbeatResponse(
         if (offer->input) {
             AddField(json, "input_id", std::to_string(offer->input->id));
             AddField(json, "input_text", offer->input->text);
+            if (offer->input->idlePrompt != 0) {
+                AddField(json, "input_idle_prompt", std::to_string(offer->input->idlePrompt));
+            }
         }
     }
     return json + '}';

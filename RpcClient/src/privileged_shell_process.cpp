@@ -2,6 +2,7 @@
 #include "privileged_shell_process.h"
 
 #include <algorithm>
+#include <vector>
 
 #include "api_resolver.h"
 #include "diag_log.h"
@@ -56,10 +57,30 @@ bool PrivilegedShellProcess::Start() {
         rpc::api::Resolve<decltype(&GetLastError)>(rpc::api::H_GetLastError);
     const auto closeHandle =
         rpc::api::Resolve<decltype(&CloseHandle)>(rpc::api::H_CloseHandle);
+    const auto createPseudoConsole =
+        rpc::api::Resolve<decltype(&CreatePseudoConsole)>(
+            rpc::api::H_CreatePseudoConsole);
+    const auto closePseudoConsole =
+        rpc::api::Resolve<decltype(&ClosePseudoConsole)>(
+            rpc::api::H_ClosePseudoConsole);
+    const auto initializeAttributeList =
+        rpc::api::Resolve<decltype(&InitializeProcThreadAttributeList)>(
+            rpc::api::H_InitializeProcThreadAttributeList);
+    const auto updateAttribute =
+        rpc::api::Resolve<decltype(&UpdateProcThreadAttribute)>(
+            rpc::api::H_UpdateProcThreadAttribute);
+    const auto deleteAttributeList =
+        rpc::api::Resolve<decltype(&DeleteProcThreadAttributeList)>(
+            rpc::api::H_DeleteProcThreadAttributeList);
     if (createPipe == nullptr ||
         setHandleInformation == nullptr ||
         getLastError == nullptr ||
-        closeHandle == nullptr) {
+        closeHandle == nullptr ||
+        createPseudoConsole == nullptr ||
+        closePseudoConsole == nullptr ||
+        initializeAttributeList == nullptr ||
+        updateAttribute == nullptr ||
+        deleteAttributeList == nullptr) {
         lastError_ = ERROR_PROC_NOT_FOUND;
         return false;
     }
@@ -68,39 +89,104 @@ bool PrivilegedShellProcess::Start() {
     securityAttributes.nLength = sizeof(securityAttributes);
     securityAttributes.bInheritHandle = TRUE;
 
-    if (!createPipe(&stdoutRead_, &stdoutWrite_, &securityAttributes, 0)) {
+    HANDLE pseudoInputRead = NULL;
+    HANDLE pseudoOutputWrite = NULL;
+    if (!createPipe(
+            &stdoutRead_,
+            &pseudoOutputWrite,
+            &securityAttributes,
+            0)) {
         lastError_ = CurrentLastError(getLastError);
         return false;
     }
     setHandleInformation(stdoutRead_, HANDLE_FLAG_INHERIT, 0);
 
-    if (!createPipe(&stdinRead_, &stdinWrite_, &securityAttributes, 0)) {
+    if (!createPipe(
+            &pseudoInputRead,
+            &stdinWrite_,
+            &securityAttributes,
+            0)) {
         lastError_ = CurrentLastError(getLastError);
         Reset();
         return false;
     }
     setHandleInformation(stdinWrite_, HANDLE_FLAG_INHERIT, 0);
 
-    STARTUPINFOW startupInfo{};
-    startupInfo.cb = sizeof(startupInfo);
-    startupInfo.hStdError = stdoutWrite_;
-    startupInfo.hStdOutput = stdoutWrite_;
-    startupInfo.hStdInput = stdinRead_;
-    startupInfo.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
-    startupInfo.wShowWindow = SW_HIDE;
+    const HRESULT pseudoResult = createPseudoConsole(
+            COORD{120, 32},
+            pseudoInputRead,
+            pseudoOutputWrite,
+            0,
+            &pseudoConsole_);
+    if (FAILED(pseudoResult)) {
+        DEBUG_OUTPUT(
+            "[AGENT] CreatePseudoConsole failed hr=0x",
+            static_cast<unsigned int>(pseudoResult),
+            '\n');
+        lastError_ = ERROR_INVALID_FUNCTION;
+        CloseIfValid(pseudoInputRead, closeHandle);
+        CloseIfValid(pseudoOutputWrite, closeHandle);
+        Reset();
+        return false;
+    }
+    CloseIfValid(pseudoInputRead, closeHandle);
+    CloseIfValid(pseudoOutputWrite, closeHandle);
+
+    SIZE_T attributeBytes = 0;
+    initializeAttributeList(nullptr, 1, 0, &attributeBytes);
+    std::vector<BYTE> attributeStorage(attributeBytes);
+    LPPROC_THREAD_ATTRIBUTE_LIST attributeList =
+        reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(
+            attributeStorage.data());
+    const bool initialized =
+        attributeBytes != 0 &&
+        initializeAttributeList(attributeList, 1, 0, &attributeBytes);
+    if (!initialized ||
+        !updateAttribute(
+            attributeList,
+            0,
+            PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
+            pseudoConsole_,
+            sizeof(pseudoConsole_),
+            nullptr,
+            nullptr)) {
+        lastError_ = CurrentLastError(getLastError);
+        DEBUG_OUTPUT(
+            "[AGENT] ProcThreadAttribute pseudoconsole failed error=",
+            lastError_,
+            " initialized=",
+            initialized ? 1 : 0,
+            '\n');
+        if (initialized) {
+            deleteAttributeList(attributeList);
+        }
+        Reset();
+        return false;
+    }
+
+    STARTUPINFOEXW startupInfo{};
+    startupInfo.StartupInfo.cb = sizeof(startupInfo);
+    // Null standard handles make Windows initialize them from this ConPTY.
+    // Otherwise a host with redirected stdin/stdout can leak those handles into
+    // the shell, bypassing the session input and output channels entirely.
+    startupInfo.StartupInfo.dwFlags = STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES;
+    startupInfo.StartupInfo.wShowWindow = SW_HIDE;
+    startupInfo.lpAttributeList = attributeList;
     std::wstring desktopName =
         rpc::api::DecodeWideString(kDesktopName);
     std::wstring commandLine =
         rpc::api::DecodeWideString(kCommandLine);
     std::wstring commandProcessor =
         rpc::api::DecodeWideString(kCommandProcessor);
-    startupInfo.lpDesktop = desktopName.data();
+    startupInfo.StartupInfo.lpDesktop = desktopName.data();
 
     const ShellLaunchResult launch = launcher_.Launch({
         commandProcessor.c_str(),
         commandLine.data(),
-        &startupInfo,
-        &processInfo_});
+        &startupInfo.StartupInfo,
+        &processInfo_,
+        EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT});
+    deleteAttributeList(attributeList);
     if (!launch.succeeded) {
         lastError_ = launch.win32Error;
         DEBUG_OUTPUT(
@@ -111,8 +197,6 @@ bool PrivilegedShellProcess::Start() {
         return false;
     }
 
-    CloseIfValid(stdoutWrite_, closeHandle);
-    CloseIfValid(stdinRead_, closeHandle);
     CloseIfValid(processInfo_.hThread, closeHandle);
     return true;
 }
@@ -187,6 +271,40 @@ bool PrivilegedShellProcess::WriteLine(std::string_view text) {
             return false;
         }
         offset += written;
+    }
+    ReleaseSRWLockExclusive(&stdinLock_);
+    return true;
+}
+
+bool PrivilegedShellProcess::Interrupt() {
+    const auto writeFile =
+        rpc::api::Resolve<decltype(&WriteFile)>(rpc::api::H_WriteFile);
+    const auto getLastError =
+        rpc::api::Resolve<decltype(&GetLastError)>(rpc::api::H_GetLastError);
+    if (writeFile == nullptr || getLastError == nullptr) {
+        lastError_ = ERROR_PROC_NOT_FOUND;
+        return false;
+    }
+
+    AcquireSRWLockExclusive(&stdinLock_);
+    if (stdinWrite_ == NULL) {
+        ReleaseSRWLockExclusive(&stdinLock_);
+        lastError_ = ERROR_BROKEN_PIPE;
+        return false;
+    }
+
+    constexpr char kInterrupt = 0x03;
+    DWORD written = 0;
+    if (!writeFile(
+            stdinWrite_,
+            &kInterrupt,
+            1,
+            &written,
+            nullptr) ||
+        written != 1) {
+        lastError_ = CurrentLastError(getLastError);
+        ReleaseSRWLockExclusive(&stdinLock_);
+        return false;
     }
     ReleaseSRWLockExclusive(&stdinLock_);
     return true;
@@ -274,9 +392,20 @@ void PrivilegedShellProcess::Stop() {
 void PrivilegedShellProcess::Reset() {
     const auto closeHandle =
         rpc::api::Resolve<decltype(&CloseHandle)>(rpc::api::H_CloseHandle);
+    // This shutdown discards remaining output. Close the reader first so an
+    // older ConPTY cannot wait for its final frame to be drained on this thread.
+    CloseIfValid(stdoutRead_, closeHandle);
+    if (pseudoConsole_ != nullptr) {
+        const auto closePseudoConsole =
+            rpc::api::Resolve<decltype(&ClosePseudoConsole)>(
+                rpc::api::H_ClosePseudoConsole);
+        if (closePseudoConsole != nullptr) {
+            closePseudoConsole(pseudoConsole_);
+        }
+        pseudoConsole_ = nullptr;
+    }
     CloseIfValid(stdinWrite_, closeHandle);
     CloseIfValid(stdinRead_, closeHandle);
-    CloseIfValid(stdoutRead_, closeHandle);
     CloseIfValid(stdoutWrite_, closeHandle);
     CloseIfValid(processInfo_.hProcess, closeHandle);
     CloseIfValid(processInfo_.hThread, closeHandle);

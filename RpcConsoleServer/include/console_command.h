@@ -31,4 +31,5 @@ struct ConsoleCommand {
 
 ConsoleCommand ParseConsoleCommand(
     std::string_view input,
-    bool clientSelected);
+    bool clientSelected,
+    bool taskActive = false);

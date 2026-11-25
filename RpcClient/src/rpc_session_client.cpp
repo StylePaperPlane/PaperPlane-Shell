@@ -195,7 +195,9 @@ HeartbeatResult RpcSessionClient::Heartbeat() {
             commandTask_.PendingEvent(),
             commandTask_.ShellDirectory()));
     if (!reply.json) {
-        return HeartbeatResult::Retry;
+        return reply.status == RPC_S_OK
+            ? HeartbeatResult::Retry
+            : HeartbeatResult::Reauthenticate;
     }
 
     const auto response =
@@ -222,4 +224,8 @@ DWORD RpcSessionClient::HeartbeatIntervalMs() const {
     return commandTask_.HasActiveTask()
         ? rpcconfig::kActiveCommandHeartbeatIntervalMs
         : rpcconfig::kHeartbeatIntervalMs;
+}
+
+void RpcSessionClient::ResetCommandSession() {
+    commandTask_.Reset();
 }

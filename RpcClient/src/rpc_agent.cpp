@@ -40,6 +40,7 @@ void RunRpcAgent(const RpcClientConfig& config) {
     bool authenticated = false;
     while (true) {
         if (!authenticated) {
+            session.ResetCommandSession();
             authenticated = session.Authenticate();
         } else {
             const HeartbeatResult heartbeat = session.Heartbeat();

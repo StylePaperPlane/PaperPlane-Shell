@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -41,7 +42,8 @@ public:
         const std::string& clientId) const;
     CommandPoll Poll(
         const std::string& clientId,
-        const std::optional<AsyncCommandEvent>& event);
+        const std::optional<AsyncCommandEvent>& event,
+        const std::optional<AsyncCommandProgress>& progress = std::nullopt);
 
 private:
     struct ClientTasks {
@@ -49,6 +51,12 @@ private:
         std::optional<AsyncCommandStatus> lastCompleted;
         std::uint32_t sequence = 0;
         std::uint32_t inputSequence = 0;
+        std::uint32_t offeredInput = 0;
+        std::uint32_t lastLine = 0;
+        std::deque<AsyncCommandInput> pending;
+        AsyncCommandProgress progress;
+
+        void UpdateProgress(const AsyncCommandProgress& report);
 
         CommandReportDisposition Apply(
             const AsyncCommandEvent& event);

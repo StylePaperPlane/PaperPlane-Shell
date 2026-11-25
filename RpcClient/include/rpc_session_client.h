@@ -28,6 +28,7 @@ public:
     bool Authenticate();
     HeartbeatResult Heartbeat();
     DWORD HeartbeatIntervalMs() const;
+    void ResetCommandSession();
 
 private:
     RPC_BINDING_HANDLE binding_ = nullptr;

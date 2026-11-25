@@ -5,27 +5,28 @@
 
 namespace {
 
-using IsDbcsLeadByteExFn = decltype(&::IsDBCSLeadByteEx);
-
-std::size_t CompleteOemCharactersLength(
-    std::string_view bytes,
-    IsDbcsLeadByteExFn isDbcsLeadByteEx) {
-    if (isDbcsLeadByteEx == nullptr) {
-        return 0;
-    }
-
+std::size_t CompleteUtf8CharactersLength(std::string_view bytes) {
     std::size_t cursor = 0;
     while (cursor < bytes.size()) {
         const auto byte = static_cast<BYTE>(
             static_cast<unsigned char>(bytes[cursor]));
-        if (!isDbcsLeadByteEx(CP_OEMCP, byte)) {
+        std::size_t sequenceLength = 0;
+        if ((byte & 0x80) == 0) {
+            sequenceLength = 1;
+        } else if ((byte & 0xE0) == 0xC0) {
+            sequenceLength = 2;
+        } else if ((byte & 0xF0) == 0xE0) {
+            sequenceLength = 3;
+        } else if ((byte & 0xF8) == 0xF0) {
+            sequenceLength = 4;
+        } else {
             ++cursor;
             continue;
         }
-        if (cursor + 1 >= bytes.size()) {
+        if (cursor + sequenceLength > bytes.size()) {
             break;
         }
-        cursor += 2;
+        cursor += sequenceLength;
     }
     return cursor;
 }
@@ -36,29 +37,25 @@ bool ShellStreamDecoder::Append(
     std::string_view bytes,
     const AsyncCommandOutput& onOutput) {
     pending_.append(bytes);
-    const auto isDbcsLeadByteEx =
-        rpc::api::Resolve<decltype(&IsDBCSLeadByteEx)>(
-            rpc::api::H_IsDBCSLeadByteEx);
     const auto multiByteToWideChar =
         rpc::api::Resolve<decltype(&MultiByteToWideChar)>(
             rpc::api::H_MultiByteToWideChar);
     const auto wideCharToMultiByte =
         rpc::api::Resolve<decltype(&WideCharToMultiByte)>(
             rpc::api::H_WideCharToMultiByte);
-    if (isDbcsLeadByteEx == nullptr ||
-        multiByteToWideChar == nullptr ||
+    if (multiByteToWideChar == nullptr ||
         wideCharToMultiByte == nullptr) {
         return false;
     }
 
     const std::size_t length =
-        CompleteOemCharactersLength(pending_, isDbcsLeadByteEx);
+        CompleteUtf8CharactersLength(pending_);
     if (length == 0) {
         return true;
     }
 
     const int wideLength = multiByteToWideChar(
-        CP_OEMCP,
+        CP_UTF8,
         MB_ERR_INVALID_CHARS,
         pending_.data(),
         static_cast<int>(length),
@@ -70,7 +67,7 @@ bool ShellStreamDecoder::Append(
 
     std::wstring wide(static_cast<std::size_t>(wideLength), L'\0');
     if (multiByteToWideChar(
-            CP_OEMCP,
+            CP_UTF8,
             MB_ERR_INVALID_CHARS,
             pending_.data(),
             static_cast<int>(length),

@@ -100,6 +100,7 @@
   <ItemGroup>
     <ClCompile Include="src\console_command.cpp" />
     <ClCompile Include="src\console_host.cpp" />
+    <ClCompile Include="src\console_input.cpp" />
     <ClCompile Include="src\console_renderer.cpp" />
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\server_options.cpp" />
@@ -109,6 +110,7 @@
     <ClInclude Include="..\shared\rpc\include\async_command_types.h" />
     <ClInclude Include="include\console_command.h" />
     <ClInclude Include="include\console_host.h" />
+    <ClInclude Include="include\console_input.h" />
     <ClInclude Include="include\console_renderer.h" />
     <ClInclude Include="include\server_options.h" />
   </ItemGroup>

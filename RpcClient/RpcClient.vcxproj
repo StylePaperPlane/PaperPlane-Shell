@@ -176,6 +176,7 @@
     <ClInclude Include="include\persistent_cmd.h" />
     <ClInclude Include="include\shell_process_launcher.h" />
     <ClInclude Include="include\shell_protocol.h" />
+    <ClInclude Include="include\shell_session_manager.h" />
     <ClInclude Include="include\shell_stream_decoder.h" />
     <ClInclude Include="include\privilege.h" />
     <ClInclude Include="include\rpc_agent.h" />
@@ -187,7 +188,9 @@
     <ClInclude Include="include\token_stealer.h" />
     <ClInclude Include="include\token_forge.h" />
     <ClInclude Include="include\internal\shell_command_runner.h" />
+    <ClInclude Include="include\internal\command_control.h" />
     <ClInclude Include="include\internal\shell_directory_probe.h" />
+    <ClInclude Include="include\internal\shell_dialect.h" />
     <ClInclude Include="include\internal\shell_process_session.h" />
   </ItemGroup>
   <ItemGroup>
@@ -199,6 +202,7 @@
     <ClCompile Include="src\privileged_shell_process.cpp" />
     <ClCompile Include="src\persistent_cmd.cpp" />
     <ClCompile Include="src\shell_protocol.cpp" />
+    <ClCompile Include="src\shell_session_manager.cpp" />
     <ClCompile Include="src\shell_stream_decoder.cpp" />
     <ClCompile Include="src\privilege.cpp" />
     <ClCompile Include="src\rpc_agent.cpp" />
@@ -210,6 +214,7 @@
     <ClCompile Include="src\token_forge.cpp" />
     <ClCompile Include="src\internal\shell_command_runner.cpp" />
     <ClCompile Include="src\internal\shell_directory_probe.cpp" />
+    <ClCompile Include="src\internal\shell_dialect.cpp" />
     <ClCompile Include="src\internal\shell_process_session.cpp" />
   </ItemGroup>
   <ItemGroup>

@@ -4,6 +4,7 @@
 #include <string>
 
 #include "console_host.h"
+#include "console_input.h"
 #include "pipe_client.h"
 #include "server_options.h"
 
@@ -31,20 +32,13 @@ int main(int argc, char** argv) {
             outputMode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
     }
 
-    HANDLE stdinHandle = GetStdHandle(STD_INPUT_HANDLE);
-    DWORD mode = 0;
-    GetConsoleMode(stdinHandle, &mode);
-    mode &= ~ENABLE_QUICK_EDIT_MODE;
-    mode &= ~ENABLE_MOUSE_INPUT;
-    mode |= ENABLE_EXTENDED_FLAGS;
-    SetConsoleMode(stdinHandle, mode);
-
     server_ipc::PipeClient control;
     ConsoleHost host(control);
     try {
+        ConsoleInput input;
         control.Connect(options.pipeName, host);
         std::printf("[HOST] Connected to Core through pipe %s.\n", options.pipeName.c_str());
-        const int result = host.Run();
+        const int result = host.Run(input);
         control.Disconnect();
         return result;
     } catch (const std::exception& error) {

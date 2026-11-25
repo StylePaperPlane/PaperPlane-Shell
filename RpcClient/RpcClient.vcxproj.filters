@@ -23,6 +23,9 @@
     <Filter Include="头文件\Shell\Protocol">
       <UniqueIdentifier>{C7A6F1C0-7B7B-4A3E-9D97-4D6A1A7E5103}</UniqueIdentifier>
     </Filter>
+    <Filter Include="头文件\Shell\Session">
+      <UniqueIdentifier>{D7A6F1C0-7B7B-4A3E-9D97-4D6A1A7E5107}</UniqueIdentifier>
+    </Filter>
     <Filter Include="头文件\Security">
       <UniqueIdentifier>{151B17D5-309A-4458-86B6-5FE0A6138D75}</UniqueIdentifier>
     </Filter>
@@ -62,6 +65,9 @@
     </Filter>
     <Filter Include="源文件\Shell\Protocol">
       <UniqueIdentifier>{F7A6F1C0-7B7B-4A3E-9D97-4D6A1A7E5106}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Shell\Session">
+      <UniqueIdentifier>{E7A6F1C0-7B7B-4A3E-9D97-4D6A1A7E5108}</UniqueIdentifier>
     </Filter>
     <Filter Include="源文件\Security">
       <UniqueIdentifier>{16DA4AF1-86CF-4F14-8C4A-BE5D3984A228}</UniqueIdentifier>
@@ -143,8 +149,14 @@
     <ClInclude Include="include\internal\shell_command_runner.h">
       <Filter>头文件\Shell\Process</Filter>
     </ClInclude>
+    <ClInclude Include="include\internal\command_control.h">
+      <Filter>头文件\Shell\Process</Filter>
+    </ClInclude>
     <ClInclude Include="include\internal\shell_directory_probe.h">
       <Filter>头文件\Shell\Process</Filter>
+    </ClInclude>
+    <ClInclude Include="include\internal\shell_dialect.h">
+      <Filter>头文件\Shell\Protocol</Filter>
     </ClInclude>
     <ClInclude Include="include\internal\shell_process_session.h">
       <Filter>头文件\Shell\Process</Filter>
@@ -154,6 +166,9 @@
     </ClInclude>
     <ClInclude Include="include\shell_protocol.h">
       <Filter>头文件\Shell\Protocol</Filter>
+    </ClInclude>
+    <ClInclude Include="include\shell_session_manager.h">
+      <Filter>头文件\Shell\Session</Filter>
     </ClInclude>
     <ClInclude Include="include\shell_stream_decoder.h">
       <Filter>头文件\Shell\Protocol</Filter>
@@ -205,6 +220,9 @@
     <ClCompile Include="src\internal\shell_directory_probe.cpp">
       <Filter>源文件\Shell\Process</Filter>
     </ClCompile>
+    <ClCompile Include="src\internal\shell_dialect.cpp">
+      <Filter>源文件\Shell\Protocol</Filter>
+    </ClCompile>
     <ClCompile Include="src\internal\shell_process_session.cpp">
       <Filter>源文件\Shell\Process</Filter>
     </ClCompile>
@@ -219,6 +237,9 @@
     </ClCompile>
     <ClCompile Include="src\shell_protocol.cpp">
       <Filter>源文件\Shell\Protocol</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shell_session_manager.cpp">
+      <Filter>源文件\Shell\Session</Filter>
     </ClCompile>
     <ClCompile Include="src\shell_stream_decoder.cpp">
       <Filter>源文件\Shell\Protocol</Filter>

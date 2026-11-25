@@ -26,12 +26,13 @@ public:
     AsyncShellDirectory ShellDirectory() const;
     void Acknowledge(const AsyncCommandAcknowledgment& acknowledgment);
     bool HasActiveTask() const;
+    void Reset();
 
 private:
     struct WorkerContext;
     static DWORD WINAPI WorkerThread(LPVOID parameter);
     void AppendOutput(std::string_view output);
-    std::optional<std::string> TakeInput();
+    std::optional<AsyncCommandInput> TakeInput();
     void JoinWorker();
 
     AsyncCommandExecutor& executor_;
@@ -40,8 +41,8 @@ private:
     std::optional<AsyncCommandEvent> inflight_;
     mutable std::mutex mutex_;
     std::string pendingOutput_;
-    std::deque<std::string> pendingInput_;
-    std::uint32_t lastInputId_ = 0;
+    std::deque<AsyncCommandInput> pendingInput_;
+    AsyncCommandProgress progress_;
     bool pendingTruncation_ = false;
     bool truncated_ = false;
     std::optional<AsyncCommandCompletion> completion_;

@@ -13,10 +13,12 @@ struct AsyncCommandInvocation {
     std::string taskId;
     std::string command;
     std::optional<std::uint32_t> timeoutSeconds;
+    // Called on the worker thread after applying input or observing a prompt.
+    std::function<void(std::uint32_t appliedInput, std::uint32_t idlePrompt)> reportProgress;
 };
 
 using AsyncCommandOutput = std::function<void(std::string_view)>;
-using AsyncCommandInputProvider = std::function<std::optional<std::string>()>;
+using AsyncCommandInputProvider = std::function<std::optional<AsyncCommandInput>()>;
 
 class AsyncCommandExecutor {
 public:

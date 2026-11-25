@@ -46,7 +46,6 @@ ConsoleCommand ParseSend(std::string_view input) {
     }
     return command;
 }
-
 ConsoleCommand ParseRun(std::string_view input) {
     ConsoleCommand command;
     command.kind = ConsoleCommandKind::RunCommand;
@@ -90,7 +89,8 @@ ConsoleCommand ParseRun(std::string_view input) {
 
 ConsoleCommand ParseConsoleCommand(
     std::string_view input,
-    bool clientSelected) {
+    bool clientSelected,
+    bool taskActive) {
     ConsoleCommand command;
     if (input.empty()) {
         return command;
@@ -116,7 +116,20 @@ ConsoleCommand ParseConsoleCommand(
         return command;
     }
 
-    if (input == "exit") {
+    if (input == "leave") {
+        command.kind = ConsoleCommandKind::LeaveClient;
+    } else if (taskActive) {
+        if (input == "status") {
+            command.kind = ConsoleCommandKind::ShowStatus;
+        } else if (input == "cancel") {
+            command.kind = ConsoleCommandKind::CancelTask;
+        } else if (input == "send" || input.starts_with("send ")) {
+            return ParseSend(input);
+        } else {
+            command.kind = ConsoleCommandKind::RunCommand;
+            command.command = std::string(input);
+        }
+    } else if (input == "exit") {
         command.kind = ConsoleCommandKind::LeaveClient;
     } else if (input == "status") {
         command.kind = ConsoleCommandKind::ShowStatus;

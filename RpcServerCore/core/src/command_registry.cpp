@@ -23,6 +23,10 @@ bool CommandRegistry::Submit(
     tasks.active = std::move(offer);
     tasks.sequence = 0;
     tasks.inputSequence = 0;
+    tasks.offeredInput = 0;
+    tasks.lastLine = 0;
+    tasks.pending.clear();
+    tasks.progress = {};
     return true;
 }
 
@@ -33,6 +37,7 @@ bool CommandRegistry::Cancel(const std::string& clientId) {
         return false;
     }
     found->second.active->cancelRequested = true;
+    found->second.pending.clear();
     return true;
 }
 
@@ -53,13 +58,22 @@ bool CommandRegistry::SendInput(
     if (!tasks.active ||
         tasks.active->id != taskId ||
         tasks.active->cancelRequested ||
+        tasks.pending.size() >= kAsyncCommandInputQueueLimit ||
         tasks.inputSequence == UINT32_MAX) {
         return false;
     }
 
-    tasks.active->input = AsyncCommandInput{
-        ++tasks.inputSequence,
-        std::move(text)};
+    const auto id = ++tasks.inputSequence;
+    std::uint32_t idlePrompt = 0;
+    if (text == kAsyncCommandInterruptInput) {
+        // A later command may be queued even if the last reported prompt was idle.
+        if (tasks.lastLine <= tasks.progress.appliedInput) {
+            idlePrompt = tasks.progress.idlePrompt;
+        }
+    } else {
+        tasks.lastLine = id;
+    }
+    tasks.pending.push_back({id, std::move(text), idlePrompt});
     return true;
 }
 
@@ -80,7 +94,7 @@ std::optional<AsyncCommandStatus> CommandRegistry::Status(
     std::string phase = tasks.sequence == 0 ? "queued" : "running";
     if (active.cancelRequested) {
         phase = "cancel_requested";
-    } else if (active.input) {
+    } else if (!tasks.pending.empty()) {
         phase = "input_queued";
     }
     return AsyncCommandStatus{
@@ -92,7 +106,8 @@ std::optional<AsyncCommandStatus> CommandRegistry::Status(
 
 CommandPoll CommandRegistry::Poll(
     const std::string& clientId,
-    const std::optional<AsyncCommandEvent>& event) {
+    const std::optional<AsyncCommandEvent>& event,
+    const std::optional<AsyncCommandProgress>& progress) {
     const std::lock_guard lock(mutex_);
     const auto found = clients_.find(clientId);
     if (found == clients_.end()) {
@@ -106,7 +121,29 @@ CommandPoll CommandRegistry::Poll(
     auto& tasks = found->second;
     const auto disposition =
         event ? tasks.Apply(*event) : CommandReportDisposition::None;
-    return {tasks.active, disposition};
+    if (progress && disposition != CommandReportDisposition::Invalid) {
+        tasks.UpdateProgress(*progress);
+    }
+    auto offer = tasks.active;
+    if (offer && !tasks.pending.empty()) {
+        offer->input = tasks.pending.front();
+        tasks.offeredInput = offer->input->id;
+    }
+    return {std::move(offer), disposition};
+}
+
+void CommandRegistry::ClientTasks::UpdateProgress(const AsyncCommandProgress& report) {
+    if (!active || report.taskId != active->id ||
+        report.receivedInput < progress.receivedInput ||
+        report.appliedInput < progress.appliedInput ||
+        report.receivedInput > offeredInput ||
+        report.appliedInput > report.receivedInput) {
+        return;
+    }
+    progress = report;
+    while (!pending.empty() && pending.front().id <= report.receivedInput) {
+        pending.pop_front();
+    }
 }
 
 CommandReportDisposition CommandRegistry::ClientTasks::Apply(
@@ -134,6 +171,7 @@ CommandReportDisposition CommandRegistry::ClientTasks::Apply(
             "completed",
             event.completion->outcome};
         active.reset();
+        pending.clear();
     }
     return CommandReportDisposition::Applied;
 }

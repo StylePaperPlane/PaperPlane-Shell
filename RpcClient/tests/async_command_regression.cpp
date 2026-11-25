@@ -18,6 +18,7 @@
 #include "client_state.h"
 #include "pipe_client.h"
 #include "pipe_server.h"
+#include "internal/command_control.h"
 #include "rpc_server_core.h"
 #include "shell_protocol.h"
 #include "shell_stream_decoder.h"
@@ -90,9 +91,9 @@ public:
             onOutput("ready");
             while (!stop.stop_requested()) {
                 if (auto input = takeInput()) {
+                    inputValue = input->text;
                     ++inputCount;
-                    inputValue = *input;
-                    onOutput("got:" + *input);
+                    onOutput("got:" + input->text);
                     return {"succeeded", 0};
                 }
                 std::this_thread::sleep_for(10ms);
@@ -134,7 +135,7 @@ void CheckProtocol() {
         "echo \"quoted\"",
         7,
         false,
-        AsyncCommandInput{3, "hello world"}};
+        AsyncCommandInput{3, std::string(kAsyncCommandInterruptInput), 9}};
     const auto response = protocol::DecodeHeartbeatResponse(
         protocol::EncodeHeartbeatResponse(
             AsyncCommandAcknowledgment{"task-1", 2},
@@ -145,13 +146,15 @@ void CheckProtocol() {
             response->offer &&
             response->offer->command == offer.command &&
             response->offer->input &&
-            response->offer->input->text == offer.input->text,
+            response->offer->input->text == offer.input->text &&
+            response->offer->input->idlePrompt == 9,
         "offer round trip");
 
     const AsyncShellDirectory directory{
         7,
         "shell-instance-7",
-        "C:\\Work\\Output"};
+        "C:\\Work\\Output",
+        AsyncCommandProgress{"task-1", 3, 2, 9}};
     const auto statefulRequest = protocol::DecodeRequest(
         protocol::EncodeHeartbeatRequest(
             "report",
@@ -164,11 +167,15 @@ void CheckProtocol() {
             statefulRequest->directory->instanceId ==
                 directory.instanceId &&
             statefulRequest->directory->workingDirectory ==
-                directory.workingDirectory,
+                directory.workingDirectory &&
+            statefulRequest->commandProgress &&
+            statefulRequest->commandProgress->receivedInput == 3 &&
+            statefulRequest->commandProgress->appliedInput == 2 &&
+            statefulRequest->commandProgress->idlePrompt == 9,
         "shell directory heartbeat round trip");
 
     const auto malformed = protocol::DecodeRequest(
-        R"({"type":"heartbeat","id":"client","protocol":"async-command-v1","task_id":"job","sequence":"2","report":"output"})",
+        R"({"type":"heartbeat","id":"client","protocol":"async-command-v2","task_id":"job","sequence":"2","report":"output"})",
         error);
     Check(!malformed, "output report without output must fail");
 }
@@ -246,29 +253,6 @@ void CheckShellProtocol() {
 void CheckShellStreamDecoder() {
     const wchar_t text[] = L"已启用";
     const int bytesLength = WideCharToMultiByte(
-        CP_OEMCP,
-        0,
-        text,
-        -1,
-        nullptr,
-        0,
-        nullptr,
-        nullptr);
-    Check(bytesLength > 1, "OEM text encoding");
-    std::string encoded(static_cast<std::size_t>(bytesLength), '\0');
-    Check(WideCharToMultiByte(
-              CP_OEMCP,
-              0,
-              text,
-              -1,
-              encoded.data(),
-              bytesLength,
-              nullptr,
-              nullptr) == bytesLength,
-        "OEM text round trip");
-    encoded.pop_back();
-
-    const int utf8Length = WideCharToMultiByte(
         CP_UTF8,
         0,
         text,
@@ -277,27 +261,35 @@ void CheckShellStreamDecoder() {
         0,
         nullptr,
         nullptr);
-    std::string expected(static_cast<std::size_t>(utf8Length), '\0');
+    Check(bytesLength > 1, "UTF-8 text encoding");
+    std::string encoded(static_cast<std::size_t>(bytesLength), '\0');
     Check(WideCharToMultiByte(
               CP_UTF8,
               0,
               text,
               -1,
-              expected.data(),
-              utf8Length,
+              encoded.data(),
+              bytesLength,
               nullptr,
-              nullptr) == utf8Length,
-        "UTF-8 text encoding");
-    expected.pop_back();
+              nullptr) == bytesLength,
+        "UTF-8 text round trip");
+    encoded.pop_back();
 
     ShellStreamDecoder decoder;
     std::string actual;
     const AsyncCommandOutput collect = [&](std::string_view output) {
         actual.append(output);
     };
-    Check(decoder.Append(encoded, collect), "OEM stream decode");
-    Check(decoder.Complete(collect), "OEM stream completion");
-    Check(actual == expected, "DBCS character at chunk tail");
+    Check(decoder.Append(
+              std::string_view(encoded).substr(0, encoded.size() - 1),
+              collect),
+        "partial UTF-8 stream decode");
+    Check(decoder.Append(
+              std::string_view(encoded).substr(encoded.size() - 1),
+              collect),
+        "UTF-8 stream completion chunk");
+    Check(decoder.Complete(collect), "UTF-8 stream completion");
+    Check(actual == encoded, "UTF-8 character at chunk tail");
 }
 
 void CheckConsoleParser() {
@@ -324,6 +316,26 @@ void CheckConsoleParser() {
         ParseConsoleCommand("--timeout nope ping", true);
     Check(invalid.kind == ConsoleCommandKind::Invalid,
         "console invalid timeout");
+
+    const auto nestedInput =
+        ParseConsoleCommand("whoami", true, true);
+    Check(nestedInput.kind == ConsoleCommandKind::RunCommand &&
+            nestedInput.command == "whoami",
+        "active task forwards plain input");
+
+    const auto nestedExit =
+        ParseConsoleCommand("exit", true, true);
+    Check(nestedExit.kind == ConsoleCommandKind::RunCommand &&
+            nestedExit.command == "exit",
+        "active task forwards shell exit");
+
+    const auto leave =
+        ParseConsoleCommand("leave", true, true);
+    Check(leave.kind == ConsoleCommandKind::LeaveClient,
+        "leave detaches while task is active");
+
+    // Interactive shell classification belongs to the client dialect adapter.
+    // Its behavior is covered by shell_session_regression, including real shells.
 }
 
 void CheckTaskAckReplay() {
@@ -390,6 +402,45 @@ void CheckInputIdempotence() {
 
     auto completed = WaitForCompletion(task, 2s);
     Check(completed.has_value(), "input task completion");
+    task.Acknowledge({completed->taskId, completed->sequence});
+}
+
+void CheckSessionReset() {
+    FakeExecutor executor;
+    CommandTask task(executor);
+    task.Offer({"stale", "hold"});
+    const auto accepted = task.PendingEvent();
+    Check(accepted && accepted->taskId == "stale",
+        "stale task accepted");
+    task.Acknowledge({accepted->taskId, accepted->sequence});
+
+    task.Reset();
+    Check(!task.HasActiveTask(), "session reset clears stale task");
+
+    task.Offer({"fresh", "quick"});
+    const auto completed = WaitForCompletion(task, 2s);
+    Check(completed &&
+            completed->taskId == "fresh" &&
+            completed->completion &&
+            completed->completion->exitCode == 7,
+        "new task accepted after session reset");
+}
+
+void CheckExplicitCancellation() {
+    FakeExecutor executor;
+    CommandTask task(executor);
+    task.Offer({"interrupt", "input"});
+    const auto accepted = task.PendingEvent();
+    Check(accepted && accepted->kind == AsyncCommandEventKind::Accepted,
+        "interrupt task accepted");
+    task.Acknowledge({accepted->taskId, accepted->sequence});
+
+    task.Offer({"interrupt", "input", std::nullopt, true, std::nullopt});
+    task.Offer({"interrupt", "input", std::nullopt, true, std::nullopt});
+    const auto completed = WaitForCompletion(task, 2s);
+    Check(completed && completed->completion->outcome == "cancelled",
+        "explicit cancel ends the task");
+    Check(executor.inputCount.load() == 0, "cancel is not delivered as interactive input");
     task.Acknowledge({completed->taskId, completed->sequence});
 }
 
@@ -523,10 +574,13 @@ int main() {
     CheckPromptRendering();
     CheckTaskAckReplay();
     CheckInputIdempotence();
+    CheckSessionReset();
+    CheckExplicitCancellation();
     CheckRegistry();
     std::cout << "PASS: mandatory wire encryption, shell protocol, stream decoder, "
                  "console parser, prompt rendering, "
                  "session directory generations, "
                  "async command protocol, ACK replay, input idempotence, "
+                 "session reset, explicit cancellation, "
                  "registry sequencing, and completion.\n";
 }

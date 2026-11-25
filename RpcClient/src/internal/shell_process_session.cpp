@@ -112,6 +112,10 @@ bool ShellProcessSession::WriteLine(std::string_view text) {
     return false;
 }
 
+bool ShellProcessSession::Interrupt() {
+    return process_->Interrupt();
+}
+
 bool ShellProcessSession::IsReady() const {
     return ready_;
 }

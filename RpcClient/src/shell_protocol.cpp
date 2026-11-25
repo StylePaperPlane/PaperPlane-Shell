@@ -9,6 +9,8 @@
 
 namespace {
 
+constexpr std::string_view kCompletionTerminator = ":END";
+
 std::uint64_t NextShellControlId() {
     static std::atomic<std::uint64_t> counter{0};
     static const std::uint64_t processEntropy =
@@ -55,18 +57,23 @@ std::string CreateShellInstanceId(std::uint32_t processId) {
     return std::to_string(processId) + "-" + ControlSuffix();
 }
 
-std::string BuildShellPromptCommand(std::string_view promptToken) {
-    return "prompt " +
+std::string BuildShellPromptCommand(std::string_view promptToken, bool showDirectory) {
+    // Start control prompts at column zero, independently of the previous
+    // program's final line length. ConPTY must not wrap inside the token.
+    return "prompt $_" +
         std::string(promptToken.substr(0, promptToken.size() - 1)) +
-        "$G";
+        "$G" + (showDirectory ? "$_$P$G" : "");
 }
 
 std::string BuildShellCommandLine(
     std::string_view command,
-    std::string_view promptToken) {
-    return std::string(command) +
+    std::string_view promptToken,
+    bool showDirectory) {
+    // PROMPT is an environment variable. Clear the private value before
+    // running a command so an opaque child cmd cannot emit its parent's token.
+    return "prompt $P$G & " + std::string(command) +
         " & " +
-        BuildShellPromptCommand(promptToken);
+        BuildShellPromptCommand(promptToken, showDirectory);
 }
 
 std::string BuildShellDirectoryProbeCommand(std::string_view path) {
@@ -86,7 +93,11 @@ std::string BuildShellMarker(std::string_view taskId) {
 }
 
 std::string BuildShellMarkerCommand(std::string_view marker) {
-    return "@echo " + std::string(marker) + ":%ERRORLEVEL%";
+    // Cmd echoes the input line in some ConPTY modes. The caret disappears
+    // during evaluation, so only actual command output has the full marker.
+    return "@echo " + std::string(marker.substr(0, 1)) + "^" +
+        std::string(marker.substr(1)) + ":%ERRORLEVEL%" +
+        std::string(kCompletionTerminator);
 }
 
 std::optional<std::size_t> FindShellToken(
@@ -125,24 +136,32 @@ std::optional<ShellCompletionLine> ParseShellCompletionLine(
     }
 
     const auto statusStart = markerPosition + marker.size();
+    // ConPTY may move the cursor to the next prompt without writing LF.
+    const auto statusBoundary = raw.find_first_of("\r\n\x1b", statusStart);
+    const auto terminator = raw.find(kCompletionTerminator, statusStart);
+    const bool framed = terminator != std::string_view::npos &&
+        terminator < statusBoundary;
     const auto lineEnd = raw.find('\n', statusStart);
-    if (lineEnd == std::string_view::npos) {
+    if (!framed && lineEnd == std::string_view::npos) {
         return std::nullopt;
     }
 
     ShellCompletionLine result;
     result.markerPosition = markerPosition;
-    result.consumed = lineEnd + 1;
+    result.consumed = framed ? terminator + kCompletionTerminator.size() : lineEnd + 1;
 
-    std::size_t statusEnd = lineEnd;
-    if (statusEnd > statusStart && raw[statusEnd - 1] == '\r') {
-        --statusEnd;
-    }
+    const auto statusEnd = framed ? terminator : statusBoundary;
     auto status = raw.substr(statusStart, statusEnd - statusStart);
     if (!status.empty() && status.front() == ':') {
         status.remove_prefix(1);
     }
-    if (!status.empty()) {
+    if (status.starts_with('-')) {
+        std::int32_t exitCode = 0;
+        const auto parsed = std::from_chars(status.data(), status.data() + status.size(), exitCode);
+        if (parsed.ec == std::errc{} && parsed.ptr == status.data() + status.size()) {
+            result.exitCode = static_cast<std::uint32_t>(exitCode);
+        }
+    } else if (!status.empty()) {
         std::uint32_t exitCode = 0;
         const auto parsed = std::from_chars(
             status.data(),
