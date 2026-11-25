@@ -168,7 +168,7 @@ bool RpcSessionClient::Authenticate() {
         binding_,
         async_command_protocol::EncodeAuthenticationRequest(
             clientId_,
-            rpcconfig::kAuthToken));
+            rpcconfig::AuthToken()));
     const bool authenticated =
         reply.json &&
         async_command_protocol::DecodeResponseStatus(*reply.json) ==

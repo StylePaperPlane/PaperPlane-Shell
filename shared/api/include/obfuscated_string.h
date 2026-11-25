@@ -1,6 +1,15 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
+
+#if defined(_MSC_VER)
+#define RPC_OBFUSCATED_STRING_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__) || defined(__clang__)
+#define RPC_OBFUSCATED_STRING_NOINLINE __attribute__((noinline))
+#else
+#define RPC_OBFUSCATED_STRING_NOINLINE
+#endif
 
 namespace rpc::api {
 
@@ -48,6 +57,7 @@ public:
     }
 
     template <size_t OutputCapacity>
+    RPC_OBFUSCATED_STRING_NOINLINE
     void Decode(char (&output)[OutputCapacity]) const {
         static_assert(OutputCapacity >= Capacity);
         for (size_t index = 0; index < Capacity; ++index) {
@@ -59,6 +69,7 @@ public:
     }
 
     template <size_t OutputCapacity>
+    RPC_OBFUSCATED_STRING_NOINLINE
     void Decode(wchar_t (&output)[OutputCapacity]) const {
         static_assert(OutputCapacity >= Capacity);
         for (size_t index = 0; index < Capacity; ++index) {
@@ -79,5 +90,25 @@ private:
 
 template <size_t Capacity, unsigned char Key = kStringObfuscationKey>
 using WideObfuscatedAscii = ObfuscatedAscii<Capacity, Key>;
+
+template <size_t Capacity>
+RPC_OBFUSCATED_STRING_NOINLINE
+std::string DecodeString(const ObfuscatedAscii<Capacity>& value) {
+    char buffer[Capacity]{};
+    value.Decode(buffer);
+    std::string result(buffer);
+    SecureWipe(buffer);
+    return result;
+}
+
+template <size_t Capacity>
+RPC_OBFUSCATED_STRING_NOINLINE
+std::wstring DecodeWideString(const ObfuscatedAscii<Capacity>& value) {
+    wchar_t buffer[Capacity]{};
+    value.Decode(buffer);
+    std::wstring result(buffer);
+    SecureWipe(buffer);
+    return result;
+}
 
 }  // namespace rpc::api

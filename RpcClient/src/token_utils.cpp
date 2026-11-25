@@ -4,6 +4,13 @@
 #include <sddl.h>
 
 #include "api_resolver.h"
+#include "obfuscated_string.h"
+
+namespace {
+
+constexpr rpc::api::ObfuscatedAscii kSeDebugPrivilege{"SeDebugPrivilege"};
+
+}  // namespace
 
 BOOL IsRunAsAdmin() {
     const auto allocateAndInitializeSid =
@@ -72,7 +79,9 @@ bool EnableDebugPrivilege() {
 
     TOKEN_PRIVILEGES tp;
     LUID luid;
-    if (!lookupPrivilegeValueW(NULL, SE_DEBUG_NAME, &luid)) {
+    const std::wstring privilegeName =
+        rpc::api::DecodeWideString(kSeDebugPrivilege);
+    if (!lookupPrivilegeValueW(NULL, privilegeName.c_str(), &luid)) {
         closeHandle(hToken);
         return false;
     }

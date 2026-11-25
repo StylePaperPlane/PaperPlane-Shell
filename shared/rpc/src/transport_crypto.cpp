@@ -10,26 +10,37 @@
 
 #include "aes.h"
 #include "api_resolver.h"
+#include "obfuscated_string.h"
 #include "wire_json.h"
 
 namespace {
 
 constexpr char kTransportVersion[] = "1";
+constexpr rpc::api::ObfuscatedAscii kEncodedTransportKey{
+    "RpcMsgKey2026!!X"};
+constexpr rpc::api::ObfuscatedAscii kEncodedMacKey{
+    "RpcMsgMacKey2026!HmacSha256!!XYZ"};
 
-const std::array<std::uint8_t, 16>& TransportKey() {
-    static const std::array<std::uint8_t, 16> key = {
-        'R', 'p', 'c', 'M', 's', 'g', 'K', 'e',
-        'y', '2', '0', '2', '6', '!', '!', 'X'};
+template <size_t Capacity>
+RPC_OBFUSCATED_STRING_NOINLINE
+std::array<std::uint8_t, Capacity - 1> DecodeKey(
+    const rpc::api::ObfuscatedAscii<Capacity>& encoded) {
+    char buffer[Capacity]{};
+    encoded.Decode(buffer);
+    std::array<std::uint8_t, Capacity - 1> key{};
+    for (size_t index = 0; index < key.size(); ++index) {
+        key[index] = static_cast<std::uint8_t>(buffer[index]);
+    }
+    rpc::api::SecureWipe(buffer);
     return key;
 }
 
-const std::array<std::uint8_t, 32>& MacKey() {
-    static const std::array<std::uint8_t, 32> key = {
-        'R', 'p', 'c', 'M', 's', 'g', 'M', 'a',
-        'c', 'K', 'e', 'y', '2', '0', '2', '6',
-        '!', 'H', 'm', 'a', 'c', 'S', 'h', 'a',
-        '2', '5', '6', '!', '!', 'X', 'Y', 'Z'};
-    return key;
+std::array<std::uint8_t, 16> TransportKey() {
+    return DecodeKey(kEncodedTransportKey);
+}
+
+std::array<std::uint8_t, 32> MacKey() {
+    return DecodeKey(kEncodedMacKey);
 }
 
 bool FillRandomBytes(std::array<std::uint8_t, 16>& bytes) {

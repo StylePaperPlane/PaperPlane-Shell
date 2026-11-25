@@ -1,6 +1,7 @@
 #include "rpc_client_config.h"
 
 #include "api_resolver.h"
+#include "obfuscated_string.h"
 
 #include <cerrno>
 #include <cstdlib>
@@ -11,11 +12,15 @@
 namespace {
 
 constexpr size_t kConfigMappingCapacity = 3;
+constexpr rpc::api::ObfuscatedAscii kConfigMappingFormat{
+    "Local\\RpcInjection.ClientConfig.%lu"};
 
 bool SetMappingName(DWORD processId, wchar_t (&name)[kConfigMappingCapacity * 32]) {
+    const std::wstring format =
+        rpc::api::DecodeWideString(kConfigMappingFormat);
     return swprintf_s(
                name,
-               L"Local\\RpcInjection.ClientConfig.%lu",
+               format.c_str(),
                processId) > 0;
 }
 

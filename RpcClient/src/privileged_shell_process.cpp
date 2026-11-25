@@ -5,12 +5,18 @@
 
 #include "api_resolver.h"
 #include "diag_log.h"
+#include "obfuscated_string.h"
 #include "shell_process_launcher.h"
 
 namespace {
 
 using CloseHandleFn = decltype(&::CloseHandle);
 using GetLastErrorFn = decltype(&::GetLastError);
+
+constexpr rpc::api::ObfuscatedAscii kDesktopName{"Winsta0\\Default"};
+constexpr rpc::api::ObfuscatedAscii kCommandLine{"cmd.exe /Q"};
+constexpr rpc::api::ObfuscatedAscii kCommandProcessor{
+    "C:\\Windows\\System32\\cmd.exe"};
 
 void CloseIfValid(HANDLE& handle, CloseHandleFn closeHandle) {
     if (handle != NULL) {
@@ -82,12 +88,17 @@ bool PrivilegedShellProcess::Start() {
     startupInfo.hStdInput = stdinRead_;
     startupInfo.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
     startupInfo.wShowWindow = SW_HIDE;
-    startupInfo.lpDesktop = const_cast<LPWSTR>(L"Winsta0\\Default");
+    std::wstring desktopName =
+        rpc::api::DecodeWideString(kDesktopName);
+    std::wstring commandLine =
+        rpc::api::DecodeWideString(kCommandLine);
+    std::wstring commandProcessor =
+        rpc::api::DecodeWideString(kCommandProcessor);
+    startupInfo.lpDesktop = desktopName.data();
 
-    WCHAR cmdLine[] = L"cmd.exe /Q";
     const ShellLaunchResult launch = launcher_.Launch({
-        L"C:\\Windows\\System32\\cmd.exe",
-        cmdLine,
+        commandProcessor.c_str(),
+        commandLine.data(),
         &startupInfo,
         &processInfo_});
     if (!launch.succeeded) {

@@ -10,6 +10,7 @@
 
 #include "async_command_executor.h"
 #include "async_command_protocol.h"
+#include "api_resolver.h"
 #include "command_registry.h"
 #include "command_task.h"
 #include "console_command.h"
@@ -512,6 +513,7 @@ void CheckPromptRendering() {
 }  // namespace
 
 int main() {
+    Check(rpc::api::Initialize(), "API resolver initialization failed");
     CheckMandatoryEncryption();
     CheckShellProtocol();
     CheckShellStreamDecoder();

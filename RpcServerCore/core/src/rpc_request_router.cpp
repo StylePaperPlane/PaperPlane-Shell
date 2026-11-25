@@ -16,7 +16,7 @@ RpcRequestRouter::RpcRequestRouter(
 std::string RpcRequestRouter::HandleAuthRequest(
     const protocol::Request& request) {
     if (request.clientId.empty() ||
-        request.token != rpcconfig::kAuthToken) {
+        request.token != rpcconfig::AuthToken()) {
         return protocol::EncodeAuthenticationResponse(false);
     }
 

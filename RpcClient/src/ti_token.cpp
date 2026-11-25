@@ -6,8 +6,14 @@
 #include <aclapi.h>
 
 #include "api_resolver.h"
+#include "obfuscated_string.h"
 
 namespace {
+
+constexpr rpc::api::ObfuscatedAscii kTrustedInstallerService{
+    "TrustedInstaller"};
+constexpr rpc::api::ObfuscatedAscii kTrustedInstallerProcess{
+    "TrustedInstaller.exe"};
 
 DWORD GetPidByName(const std::wstring& processName) {
     const auto createToolhelp32Snapshot =
@@ -73,9 +79,11 @@ bool StartTrustedInstallerService() {
     SC_HANDLE hSCManager = openSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
     if (!hSCManager) return false;
 
+    const std::wstring serviceName =
+        rpc::api::DecodeWideString(kTrustedInstallerService);
     SC_HANDLE hService = openServiceW(
         hSCManager,
-        L"TrustedInstaller",
+        serviceName.c_str(),
         SERVICE_START | SERVICE_QUERY_STATUS);
     if (!hService) {
         closeServiceHandle(hSCManager);
@@ -108,7 +116,9 @@ HANDLE GetTrustedInstallerToken() {
         return NULL;
     }
 
-    DWORD pid = GetPidByName(L"TrustedInstaller.exe");
+    const std::wstring processName =
+        rpc::api::DecodeWideString(kTrustedInstallerProcess);
+    DWORD pid = GetPidByName(processName);
     if (pid == 0) {
         return NULL;
     }

