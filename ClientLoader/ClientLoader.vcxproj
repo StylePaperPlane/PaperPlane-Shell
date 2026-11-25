@@ -144,6 +144,7 @@
     <ClCompile Include="src\client_loader_options.cpp" />
     <ClCompile Include="src\injector.cpp" />
     <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\shell_bridge.cpp" />
     <ClCompile Include="src\uac.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -153,6 +154,7 @@
     <ClInclude Include="..\shared\api\include\obfuscated_string.h" />
     <ClInclude Include="..\shared\diagnostics\diag_log.h" />
     <ClInclude Include="include\injector.h" />
+    <ClInclude Include="include\shell_bridge.h" />
     <ClInclude Include="include\uac.h" />
     <ClInclude Include="..\shared\rpc\include\rpc_client_config.h" />
   </ItemGroup>

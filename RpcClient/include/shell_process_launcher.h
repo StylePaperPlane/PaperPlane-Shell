@@ -12,7 +12,6 @@ struct ShellLaunchSpec {
     wchar_t* commandLine = nullptr;
     STARTUPINFOW* startupInfo = nullptr;
     PROCESS_INFORMATION* processInfo = nullptr;
-    DWORD creationFlags = CREATE_UNICODE_ENVIRONMENT;
 };
 
 struct ShellLaunchResult {

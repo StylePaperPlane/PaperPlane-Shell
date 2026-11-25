@@ -2,7 +2,6 @@
 #include "privileged_shell_process.h"
 
 #include <algorithm>
-#include <vector>
 
 #include "api_resolver.h"
 #include "diag_log.h"
@@ -13,11 +12,12 @@ namespace {
 
 using CloseHandleFn = decltype(&::CloseHandle);
 using GetLastErrorFn = decltype(&::GetLastError);
+using GetModuleHandleFn = decltype(&::GetModuleHandleW);
+using GetModuleFileNameFn = decltype(&::GetModuleFileNameW);
 
 constexpr rpc::api::ObfuscatedAscii kDesktopName{"Winsta0\\Default"};
-constexpr rpc::api::ObfuscatedAscii kCommandLine{"cmd.exe /Q"};
-constexpr rpc::api::ObfuscatedAscii kCommandProcessor{
-    "C:\\Windows\\System32\\cmd.exe"};
+constexpr rpc::api::ObfuscatedAscii kClientModuleName{"RpcClient.dll"};
+constexpr rpc::api::ObfuscatedAscii kShellBridgeName{"ClientLoader.exe"};
 
 void CloseIfValid(HANDLE& handle, CloseHandleFn closeHandle) {
     if (handle != NULL) {
@@ -32,6 +32,39 @@ DWORD CurrentLastError(GetLastErrorFn getLastError) {
     return getLastError != nullptr
         ? getLastError()
         : ERROR_PROC_NOT_FOUND;
+}
+
+std::wstring BuildShellBridgePath(
+    GetModuleHandleFn getModuleHandle,
+    GetModuleFileNameFn getModuleFileName) {
+    if (getModuleHandle == nullptr || getModuleFileName == nullptr) {
+        return {};
+    }
+
+    std::wstring moduleName =
+        rpc::api::DecodeWideString(kClientModuleName);
+    const HMODULE module = getModuleHandle(moduleName.c_str());
+    if (module == nullptr) {
+        return {};
+    }
+
+    std::wstring path(32768, L'\0');
+    const DWORD length = getModuleFileName(
+        module,
+        path.data(),
+        static_cast<DWORD>(path.size()));
+    if (length == 0 || length >= path.size()) {
+        return {};
+    }
+    path.resize(length);
+
+    const auto separator = path.find_last_of(L"\\/");
+    if (separator == std::wstring::npos) {
+        return {};
+    }
+    path.resize(separator + 1);
+    path += rpc::api::DecodeWideString(kShellBridgeName);
+    return path;
 }
 
 }  // namespace
@@ -57,30 +90,16 @@ bool PrivilegedShellProcess::Start() {
         rpc::api::Resolve<decltype(&GetLastError)>(rpc::api::H_GetLastError);
     const auto closeHandle =
         rpc::api::Resolve<decltype(&CloseHandle)>(rpc::api::H_CloseHandle);
-    const auto createPseudoConsole =
-        rpc::api::Resolve<decltype(&CreatePseudoConsole)>(
-            rpc::api::H_CreatePseudoConsole);
-    const auto closePseudoConsole =
-        rpc::api::Resolve<decltype(&ClosePseudoConsole)>(
-            rpc::api::H_ClosePseudoConsole);
-    const auto initializeAttributeList =
-        rpc::api::Resolve<decltype(&InitializeProcThreadAttributeList)>(
-            rpc::api::H_InitializeProcThreadAttributeList);
-    const auto updateAttribute =
-        rpc::api::Resolve<decltype(&UpdateProcThreadAttribute)>(
-            rpc::api::H_UpdateProcThreadAttribute);
-    const auto deleteAttributeList =
-        rpc::api::Resolve<decltype(&DeleteProcThreadAttributeList)>(
-            rpc::api::H_DeleteProcThreadAttributeList);
+    const auto getModuleHandle =
+        rpc::api::Resolve<decltype(&GetModuleHandleW)>(
+            rpc::api::H_GetModuleHandleW);
+    const auto getModuleFileName =
+        rpc::api::Resolve<decltype(&GetModuleFileNameW)>(
+            rpc::api::H_GetModuleFileNameW);
     if (createPipe == nullptr ||
         setHandleInformation == nullptr ||
         getLastError == nullptr ||
-        closeHandle == nullptr ||
-        createPseudoConsole == nullptr ||
-        closePseudoConsole == nullptr ||
-        initializeAttributeList == nullptr ||
-        updateAttribute == nullptr ||
-        deleteAttributeList == nullptr) {
+        closeHandle == nullptr) {
         lastError_ = ERROR_PROC_NOT_FOUND;
         return false;
     }
@@ -89,104 +108,45 @@ bool PrivilegedShellProcess::Start() {
     securityAttributes.nLength = sizeof(securityAttributes);
     securityAttributes.bInheritHandle = TRUE;
 
-    HANDLE pseudoInputRead = NULL;
-    HANDLE pseudoOutputWrite = NULL;
-    if (!createPipe(
-            &stdoutRead_,
-            &pseudoOutputWrite,
-            &securityAttributes,
-            0)) {
+    if (!createPipe(&stdoutRead_, &stdoutWrite_, &securityAttributes, 0)) {
         lastError_ = CurrentLastError(getLastError);
         return false;
     }
     setHandleInformation(stdoutRead_, HANDLE_FLAG_INHERIT, 0);
 
-    if (!createPipe(
-            &pseudoInputRead,
-            &stdinWrite_,
-            &securityAttributes,
-            0)) {
+    if (!createPipe(&stdinRead_, &stdinWrite_, &securityAttributes, 0)) {
         lastError_ = CurrentLastError(getLastError);
         Reset();
         return false;
     }
     setHandleInformation(stdinWrite_, HANDLE_FLAG_INHERIT, 0);
 
-    const HRESULT pseudoResult = createPseudoConsole(
-            COORD{120, 32},
-            pseudoInputRead,
-            pseudoOutputWrite,
-            0,
-            &pseudoConsole_);
-    if (FAILED(pseudoResult)) {
-        DEBUG_OUTPUT(
-            "[AGENT] CreatePseudoConsole failed hr=0x",
-            static_cast<unsigned int>(pseudoResult),
-            '\n');
-        lastError_ = ERROR_INVALID_FUNCTION;
-        CloseIfValid(pseudoInputRead, closeHandle);
-        CloseIfValid(pseudoOutputWrite, closeHandle);
-        Reset();
-        return false;
-    }
-    CloseIfValid(pseudoInputRead, closeHandle);
-    CloseIfValid(pseudoOutputWrite, closeHandle);
-
-    SIZE_T attributeBytes = 0;
-    initializeAttributeList(nullptr, 1, 0, &attributeBytes);
-    std::vector<BYTE> attributeStorage(attributeBytes);
-    LPPROC_THREAD_ATTRIBUTE_LIST attributeList =
-        reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(
-            attributeStorage.data());
-    const bool initialized =
-        attributeBytes != 0 &&
-        initializeAttributeList(attributeList, 1, 0, &attributeBytes);
-    if (!initialized ||
-        !updateAttribute(
-            attributeList,
-            0,
-            PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
-            pseudoConsole_,
-            sizeof(pseudoConsole_),
-            nullptr,
-            nullptr)) {
-        lastError_ = CurrentLastError(getLastError);
-        DEBUG_OUTPUT(
-            "[AGENT] ProcThreadAttribute pseudoconsole failed error=",
-            lastError_,
-            " initialized=",
-            initialized ? 1 : 0,
-            '\n');
-        if (initialized) {
-            deleteAttributeList(attributeList);
-        }
-        Reset();
-        return false;
-    }
-
-    STARTUPINFOEXW startupInfo{};
-    startupInfo.StartupInfo.cb = sizeof(startupInfo);
-    // Null standard handles make Windows initialize them from this ConPTY.
-    // Otherwise a host with redirected stdin/stdout can leak those handles into
-    // the shell, bypassing the session input and output channels entirely.
-    startupInfo.StartupInfo.dwFlags = STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES;
-    startupInfo.StartupInfo.wShowWindow = SW_HIDE;
-    startupInfo.lpAttributeList = attributeList;
+    STARTUPINFOW startupInfo{};
+    startupInfo.cb = sizeof(startupInfo);
+    startupInfo.hStdError = stdoutWrite_;
+    startupInfo.hStdOutput = stdoutWrite_;
+    startupInfo.hStdInput = stdinRead_;
+    startupInfo.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+    startupInfo.wShowWindow = SW_HIDE;
     std::wstring desktopName =
         rpc::api::DecodeWideString(kDesktopName);
+    startupInfo.lpDesktop = desktopName.data();
+
+    const std::wstring bridgePath =
+        BuildShellBridgePath(getModuleHandle, getModuleFileName);
+    if (bridgePath.empty()) {
+        lastError_ = ERROR_FILE_NOT_FOUND;
+        Reset();
+        return false;
+    }
     std::wstring commandLine =
-        rpc::api::DecodeWideString(kCommandLine);
-    std::wstring commandProcessor =
-        rpc::api::DecodeWideString(kCommandProcessor);
-    startupInfo.StartupInfo.lpDesktop = desktopName.data();
+        L"\"" + bridgePath + L"\" --shell-bridge";
 
     const ShellLaunchResult launch = launcher_.Launch({
-        commandProcessor.c_str(),
+        bridgePath.c_str(),
         commandLine.data(),
-        &startupInfo.StartupInfo,
-        &processInfo_,
-        EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT});
-    deleteAttributeList(attributeList);
+        &startupInfo,
+        &processInfo_});
     if (!launch.succeeded) {
         lastError_ = launch.win32Error;
         DEBUG_OUTPUT(
@@ -197,6 +157,8 @@ bool PrivilegedShellProcess::Start() {
         return false;
     }
 
+    CloseIfValid(stdoutWrite_, closeHandle);
+    CloseIfValid(stdinRead_, closeHandle);
     CloseIfValid(processInfo_.hThread, closeHandle);
     return true;
 }
@@ -392,20 +354,9 @@ void PrivilegedShellProcess::Stop() {
 void PrivilegedShellProcess::Reset() {
     const auto closeHandle =
         rpc::api::Resolve<decltype(&CloseHandle)>(rpc::api::H_CloseHandle);
-    // This shutdown discards remaining output. Close the reader first so an
-    // older ConPTY cannot wait for its final frame to be drained on this thread.
-    CloseIfValid(stdoutRead_, closeHandle);
-    if (pseudoConsole_ != nullptr) {
-        const auto closePseudoConsole =
-            rpc::api::Resolve<decltype(&ClosePseudoConsole)>(
-                rpc::api::H_ClosePseudoConsole);
-        if (closePseudoConsole != nullptr) {
-            closePseudoConsole(pseudoConsole_);
-        }
-        pseudoConsole_ = nullptr;
-    }
     CloseIfValid(stdinWrite_, closeHandle);
     CloseIfValid(stdinRead_, closeHandle);
+    CloseIfValid(stdoutRead_, closeHandle);
     CloseIfValid(stdoutWrite_, closeHandle);
     CloseIfValid(processInfo_.hProcess, closeHandle);
     CloseIfValid(processInfo_.hThread, closeHandle);

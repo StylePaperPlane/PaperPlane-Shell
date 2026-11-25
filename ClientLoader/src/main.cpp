@@ -12,6 +12,7 @@
 #include "injector.h"
 #include "obfuscated_string.h"
 #include "rpc_client_config.h"
+#include "shell_bridge.h"
 #include "uac.h"
 
 using namespace rpc::api;
@@ -163,6 +164,14 @@ const wchar_t* FindForwardedArguments() {
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::strcmp(argv[1], "--shell-bridge") == 0) {
+        if (!Initialize()) {
+            DEBUG_ERROR("stage=shell_bridge_api_init result=failed\n");
+            return 1;
+        }
+        return RunShellBridge();
+    }
+
     ClientLoaderOptions options;
     std::string optionError;
     if (!ParseClientLoaderOptions(argc, argv, options, optionError)) {

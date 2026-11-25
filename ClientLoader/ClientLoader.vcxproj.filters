@@ -39,6 +39,12 @@
     <Filter Include="源文件\入口">
       <UniqueIdentifier>{24007DBD-5F3A-4300-8C76-26DE6D64D539}</UniqueIdentifier>
     </Filter>
+    <Filter Include="头文件\Shell">
+      <UniqueIdentifier>{C0D4A610-7A02-4E60-9B0D-A3C7B33E0A01}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="源文件\Shell">
+      <UniqueIdentifier>{C0D4A610-7A02-4E60-9B0D-A3C7B33E0A02}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\shared\api\include\api_resolver.h">
@@ -62,6 +68,9 @@
     <ClInclude Include="include\uac.h">
       <Filter>头文件\UAC</Filter>
     </ClInclude>
+    <ClInclude Include="include\shell_bridge.h">
+      <Filter>头文件\Shell</Filter>
+    </ClInclude>
     <ClInclude Include="..\shared\rpc\include\rpc_client_config.h">
       <Filter>头文件\Configuration</Filter>
     </ClInclude>
@@ -81,6 +90,9 @@
     </ClCompile>
     <ClCompile Include="src\main.cpp">
       <Filter>源文件\入口</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shell_bridge.cpp">
+      <Filter>源文件\Shell</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

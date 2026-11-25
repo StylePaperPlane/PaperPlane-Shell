@@ -40,7 +40,6 @@ private:
     HANDLE stdoutRead_ = NULL;
     HANDLE stdoutWrite_ = NULL;
     PROCESS_INFORMATION processInfo_{};
-    HPCON pseudoConsole_ = nullptr;
     SRWLOCK stdinLock_{};
     DWORD lastError_ = ERROR_SUCCESS;
     ShellProcessLauncher& launcher_;

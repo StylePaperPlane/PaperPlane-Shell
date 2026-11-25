@@ -74,7 +74,7 @@ ShellLaunchResult ElevatedShellLauncher::Launch(
         LOGON_WITH_PROFILE,
         spec.application,
         spec.commandLine,
-        spec.creationFlags,
+        CREATE_UNICODE_ENVIRONMENT,
         NULL,
         NULL,
         spec.startupInfo,
