@@ -111,6 +111,7 @@ DWORD GetProcessIdByName(const wchar_t* processName, bool* isCurrentProcess) {
 
 InjectionStatus InjectLibraryIntoProcess(
     const wchar_t* processName,
+    DWORD explicitProcessId,
     const wchar_t* dllPath,
     const RpcClientConfig& clientConfig,
     DWORD* lastError,
@@ -132,16 +133,24 @@ InjectionStatus InjectLibraryIntoProcess(
 
     const DWORD currentProcessId = getCurrentProcessId();
 
-    // The elevated hand-off instance must land in itself: looking the image
-    // name up would find the still-running launcher (same name, lower
-    // integrity) and inject there instead.
     bool injectedIntoCurrentProcess = selfOnly;
     const DWORD processId = selfOnly
         ? currentProcessId
-        : GetProcessIdByName(processName, &injectedIntoCurrentProcess);
+        : explicitProcessId != 0
+            ? explicitProcessId
+            : GetProcessIdByName(
+                processName,
+                &injectedIntoCurrentProcess);
+    if (!selfOnly) {
+        injectedIntoCurrentProcess = processId == currentProcessId;
+    }
     DEBUG_LOG(
         "stage=inject_lookup target=",
-        rpc::diagnostics::Narrow(processName),
+        selfOnly
+            ? "<self>"
+            : explicitProcessId != 0
+                ? "<pid>"
+                : rpc::diagnostics::Narrow(processName),
         " pid=",
         processId,
         " self=",

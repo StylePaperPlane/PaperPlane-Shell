@@ -17,6 +17,7 @@ enum class InjectionStatus {
 
 InjectionStatus InjectLibraryIntoProcess(
     const wchar_t* processName,
+    DWORD processId,
     const wchar_t* dllPath,
     const RpcClientConfig& clientConfig,
     DWORD* lastError = nullptr,

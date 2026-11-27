@@ -65,11 +65,11 @@
     <ClInclude Include="include\injector.h">
       <Filter>头文件\Inject</Filter>
     </ClInclude>
-    <ClInclude Include="include\uac.h">
-      <Filter>头文件\UAC</Filter>
-    </ClInclude>
     <ClInclude Include="include\shell_bridge.h">
       <Filter>头文件\Shell</Filter>
+    </ClInclude>
+    <ClInclude Include="include\uac.h">
+      <Filter>头文件\UAC</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\rpc\include\rpc_client_config.h">
       <Filter>头文件\Configuration</Filter>

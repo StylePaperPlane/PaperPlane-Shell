@@ -5,6 +5,7 @@
 #include <cwctype>
 #include <iostream>
 #include <iterator>
+#include <string>
 
 #include "api_resolver.h"
 #include "client_loader_options.h"
@@ -24,11 +25,6 @@ namespace {
 char kEncryptedDllPath[] = {
     0x08, 0x2A, 0x39, 0x19, 0x36, 0x33, 0x3F, 0x34,
     0x2E, 0x74, 0x3E, 0x36, 0x36, 0x5A, 0x00
-};
-
-wchar_t kEncryptedTargetProcess[] = {
-    0x39, 0x28, 0x23, 0x2A, 0x2E, 0x35, 0x74, 0x3F,
-    0x22, 0x3F, 0x5A, 0x00
 };
 
 bool BuildDllPath(char* dllName, size_t dllNameCapacity, wchar_t* dllPath, size_t dllPathCapacity) {
@@ -67,6 +63,35 @@ bool BuildDllPath(char* dllName, size_t dllNameCapacity, wchar_t* dllPath, size_
     const int written = swprintf_s(dllPath, dllPathCapacity, L"%s%s", executablePath, wideDllName);
     SecureZeroMemory(wideDllName, sizeof(wideDllName));
     return written > 0;
+}
+
+bool BuildTargetProcessName(
+    const std::string& name,
+    std::wstring& result) {
+    const auto multiByteToWideChar =
+        Resolve<decltype(&MultiByteToWideChar)>(H_MultiByteToWideChar);
+    if (multiByteToWideChar == nullptr || name.empty()) {
+        return false;
+    }
+
+    const int length = multiByteToWideChar(
+        CP_UTF8,
+        MB_ERR_INVALID_CHARS,
+        name.data(),
+        static_cast<int>(name.size()),
+        nullptr,
+        0);
+    if (length <= 0) {
+        return false;
+    }
+    result.resize(static_cast<std::size_t>(length));
+    return multiByteToWideChar(
+        CP_UTF8,
+        MB_ERR_INVALID_CHARS,
+        name.data(),
+        static_cast<int>(name.size()),
+        result.data(),
+        length) == length;
 }
 
 void WaitForExitPrompt() {
@@ -248,13 +273,28 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    wchar_t targetProcessName[32]{};
-    std::memcpy(targetProcessName, kEncryptedTargetProcess, sizeof(kEncryptedTargetProcess));
-    XorDecrypt(targetProcessName, 11);
+    const bool selfInjection =
+        options.targetProcessName.empty() &&
+        !options.targetProcessId.has_value();
+    std::wstring targetProcessName;
+    if (!options.targetProcessName.empty() &&
+        !BuildTargetProcessName(
+            options.targetProcessName,
+            targetProcessName)) {
+        DEBUG_ERROR("stage=target_name result=failed\n");
+        SecureZeroMemory(dllName, sizeof(dllName));
+        SecureZeroMemory(dllPath, sizeof(dllPath));
+        WaitForExitPrompt();
+        return 1;
+    }
 
     DEBUG_LOG(
         "stage=inject_begin target=",
-        rpc::diagnostics::Narrow(targetProcessName),
+        selfInjection
+            ? "<self>"
+            : options.targetProcessId
+                ? "<pid>"
+                : options.targetProcessName,
         " dll=",
         rpc::diagnostics::Narrow(dllPath),
         '\n');
@@ -281,18 +321,22 @@ int main(int argc, char** argv) {
         DEBUG_ERROR("Expected: ", rpc::diagnostics::Narrow(dllPath), '\n');
         SecureZeroMemory(dllName, sizeof(dllName));
         SecureZeroMemory(dllPath, sizeof(dllPath));
-        SecureZeroMemory(targetProcessName, sizeof(targetProcessName));
         WaitForExitPrompt();
         return 1;
     }
 
     DWORD injectionError = 0;
     const InjectionStatus status = InjectLibraryIntoProcess(
-        targetProcessName,
+        selfInjection
+            ? nullptr
+            : targetProcessName.empty()
+                ? nullptr
+                : targetProcessName.c_str(),
+        options.targetProcessId.value_or(0),
         dllPath,
         clientConfig,
         &injectionError,
-        options.elevatedInstance);
+        selfInjection);
     if (status == InjectionStatus::Success) {
         DEBUG_LOG(
             "stage=inject_result status=",
@@ -311,7 +355,11 @@ int main(int argc, char** argv) {
 
     SecureZeroMemory(dllName, sizeof(dllName));
     SecureZeroMemory(dllPath, sizeof(dllPath));
-    SecureZeroMemory(targetProcessName, sizeof(targetProcessName));
+    if (!targetProcessName.empty()) {
+        SecureZeroMemory(
+            targetProcessName.data(),
+            targetProcessName.size() * sizeof(wchar_t));
+    }
     SecureZeroMemory(&clientConfig, sizeof(clientConfig));
 
     if (status == InjectionStatus::Success) {
@@ -323,8 +371,20 @@ int main(int argc, char** argv) {
 
     switch (status) {
     case InjectionStatus::TargetNotFound:
-        DEBUG_ERROR("Target process \"crypto.exe\" is not running.\n");
-        DEBUG_ERROR("Start the target first, then run ClientLoader.exe.\n");
+        if (options.targetProcessId) {
+            DEBUG_ERROR(
+                "Target process ID ",
+                *options.targetProcessId,
+                " was not found.\n");
+        } else {
+            DEBUG_ERROR(
+                "Target process \"",
+                options.targetProcessName,
+                "\" is not running.\n");
+        }
+        DEBUG_ERROR(
+            "Start the target first, or omit --target/--pid "
+            "to inject into ClientLoader itself.\n");
         break;
     case InjectionStatus::ConfigurationFailed:
         DEBUG_ERROR(
