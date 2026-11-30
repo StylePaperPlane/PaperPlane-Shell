@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:editor="using:WinUIEditor">
+    <DataTemplate x:Key="ShellTemplate">
+        <Grid RowDefinitions="Auto,Auto,*">
+            <Grid Margin="12,4,12,6" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="ShellTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="ShellStatus" Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+                <Button x:Name="TerminalTools" Grid.Column="1" VerticalAlignment="Center"
+                    Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="工具"
+                    AutomationProperties.Name="工具" AutomationProperties.AutomationId="TerminalTools">
+                    <SymbolIcon Symbol="More"/>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Text="中断" KeyboardAcceleratorTextOverride="Ctrl+C"
+                                AutomationProperties.AutomationId="InterruptCommand">
+                                <MenuFlyoutItem.Resources>
+                                    <ResourceDictionary>
+                                        <ResourceDictionary.ThemeDictionaries>
+                                            <ResourceDictionary x:Key="Light">
+                                                <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#686868"/>
+                                                <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled" ResourceKey="MenuFlyoutItemForegroundDisabled"/>
+                                            </ResourceDictionary>
+                                            <ResourceDictionary x:Key="Dark">
+                                                <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#969696"/>
+                                                <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled" ResourceKey="MenuFlyoutItemForegroundDisabled"/>
+                                            </ResourceDictionary>
+                                            <ResourceDictionary x:Key="HighContrast">
+                                                <StaticResource x:Key="MenuFlyoutItemForegroundDisabled" ResourceKey="SystemColorGrayTextColorBrush"/>
+                                                <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled" ResourceKey="SystemColorGrayTextColorBrush"/>
+                                            </ResourceDictionary>
+                                        </ResourceDictionary.ThemeDictionaries>
+                                    </ResourceDictionary>
+                                </MenuFlyoutItem.Resources>
+                                <MenuFlyoutItem.Icon>
+                                    <ImageIcon>
+                                        <ImageIcon.Source>
+                                            <BitmapImage UriSource="ms-appx:///Assets/InterruptCommand.png" DecodePixelWidth="96"/>
+                                        </ImageIcon.Source>
+                                    </ImageIcon>
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="清空输出" Icon="Delete" AutomationProperties.AutomationId="ClearOutput"/>
+                            <MenuFlyoutItem Text="销毁会话" Icon="Cancel" AutomationProperties.AutomationId="DestroySession"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </Grid>
+            <InfoBar x:Name="ShellNotice" Grid.Row="1" Margin="12,0,12,6"
+                Severity="Warning" Title="请求未完成" IsClosable="False"/>
+            <Border x:Name="TerminalSurface" Grid.Row="2" CornerRadius="8" AutomationProperties.AutomationId="TerminalSurface">
+                <ScrollViewer x:Name="TerminalScroll" VerticalScrollBarVisibility="Auto" IsTabStop="False"
+                    HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top">
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto" Padding="12,10,12,0">
+                        <RichTextBlock x:Name="ShellOutput" IsTextSelectionEnabled="True" FontSize="15"
+                            TextWrapping="Wrap" Visibility="Collapsed"
+                            AutomationProperties.Name="终端输出" AutomationProperties.AutomationId="ShellOutput"/>
+                        <Border x:Name="PromptSeparator" Grid.Row="1" Visibility="Collapsed" IsHitTestVisible="False"
+                            Height="{Binding ActualHeight, ElementName=ShellPrompt, Mode=OneWay}"/>
+                        <Grid x:Name="InputLine" Grid.Row="2">
+                            <editor:EditorBaseControl x:Name="ShellInput" Height="23"
+                                IsTabStop="True" UseSystemFocusVisuals="False"
+                                AutomationProperties.Name="终端输入" AutomationProperties.AutomationId="ShellInput"/>
+                            <RichTextBlock x:Name="ShellPrompt" FontSize="15" VerticalAlignment="Top" HorizontalAlignment="Left"
+                                MaxLines="1" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True"
+                                AutomationProperties.AutomationId="ShellPrompt">
+                                <Paragraph><Run/></Paragraph>
+                            </RichTextBlock>
+                        </Grid>
+                        <Border x:Name="TerminalScrollReserve" Grid.Row="3" Height="10" IsHitTestVisible="False"/>
+                    </Grid>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </DataTemplate>
+</ResourceDictionary>

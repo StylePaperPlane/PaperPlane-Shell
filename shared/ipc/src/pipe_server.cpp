@@ -207,8 +207,13 @@ struct PipeServer::Impl {
     }
 
     void Broadcast(const wire::Writer& message) {
-        for (const auto& slot : slots) 
-            slot->Enqueue(message.bytes, true);
+        for (const auto& slot : slots) slot->Enqueue(message.bytes, true);
+    }
+
+    void BroadcastClient(wire::Kind kind, const ServerClientSnapshot& client) {
+        auto out = wire::Message(kind);
+        wire::Encode(out, client);
+        Broadcast(out);
     }
 };
 
@@ -284,19 +289,13 @@ unsigned long PipeServer::LastError() const {
     return impl_->lastError;
 }
 void PipeServer::OnClientConnected(const ServerClientSnapshot& client) {
-    auto out = wire::Message(wire::Kind::Connected); 
-    wire::Encode(out, client);
-    impl_->Broadcast(out);
+    impl_->BroadcastClient(wire::Kind::Connected, client);
 }
 void PipeServer::OnClientDisconnected(const ServerClientSnapshot& client) {
-    auto out = wire::Message(wire::Kind::Disconnected); 
-    wire::Encode(out, client); 
-    impl_->Broadcast(out);
+    impl_->BroadcastClient(wire::Kind::Disconnected, client);
 }
 void PipeServer::OnClientStateChanged(const ServerClientSnapshot& client) {
-    auto out = wire::Message(wire::Kind::ClientUpdated);
-    wire::Encode(out, client);
-    impl_->Broadcast(out);
+    impl_->BroadcastClient(wire::Kind::ClientUpdated, client);
 }
 void PipeServer::OnCommandEvent(int sessionIndex, const AsyncCommandEvent& event) {
     auto out = wire::Message(wire::Kind::CommandEvent);

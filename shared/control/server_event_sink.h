@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 #include "async_command_types.h"
@@ -10,6 +11,7 @@ struct ServerClientSnapshot {
     bool authenticated = false;
     bool asyncCommandsReady = false;
     AsyncShellDirectory shellDirectory;
+    std::uint64_t onlineSinceUnixSeconds = 0;
 };
 
 class ServerEventSink {

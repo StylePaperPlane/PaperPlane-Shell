@@ -68,6 +68,9 @@
     <ClInclude Include="core\include\client_directory.h">
       <Filter>Header Files\Core\Clients</Filter>
     </ClInclude>
+    <ClInclude Include="core\include\client_online_times.h">
+      <Filter>Header Files\Core\Clients</Filter>
+    </ClInclude>
     <ClInclude Include="core\include\client_state.h">
       <Filter>Header Files\Core\Clients</Filter>
     </ClInclude>
@@ -130,5 +133,8 @@
     <ClCompile Include="$(IntDir)message_s.c">
       <Filter>Source Files\Shared\RPC</Filter>
     </ClCompile>
+    <Midl Include="..\shared\rpc\idl\message.idl">
+      <Filter>Source Files\Shared\RPC</Filter>
+    </Midl>
   </ItemGroup>
 </Project>

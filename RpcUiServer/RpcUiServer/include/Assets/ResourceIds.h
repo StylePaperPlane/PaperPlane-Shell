@@ -1,0 +1,6 @@
+#ifndef RPC_UI_SERVER_RESOURCE_IDS_H
+#define RPC_UI_SERVER_RESOURCE_IDS_H
+
+#define IDI_PAPER_PLANE 101
+
+#endif

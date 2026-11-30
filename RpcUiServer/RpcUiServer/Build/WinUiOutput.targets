@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <!-- XAML can read the merged metadata directly from the intermediate directory. -->
+    <CppWinRTProjectWinMD>$(CppWinRTMergedDir)$(RootNamespace).winmd</CppWinRTProjectWinMD>
+  </PropertyGroup>
+  <Target Name="CppWinRTCopyWinMDToOutputDirectory" />
+
+  <!-- Self-contained activation uses the app-local runtime without a bootstrapper. -->
+  <Target Name="CopyMicrosoftWindowsAppRuntimeBootstrapdllToOutDir" />
+
+  <Target Name="FilterWinUiComponentPayload"
+          BeforeTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents"
+          DependsOnTargets="GetWindowsAppSDKNativePlatform">
+    <ItemGroup>
+      <_WinUiComponentRuntime Include="@(WindowsAppSdkComponentPackages->'%(Identity)runtimes-framework\win-$(NativePlatform)\native\')" />
+      <MicrosoftWindowsAppSDKFilesExcluded Include="%(_WinUiComponentRuntime.Identity)**\*.mui"
+                                            Exclude="%(_WinUiComponentRuntime.Identity)en-US\*.mui;%(_WinUiComponentRuntime.Identity)zh-CN\*.mui" />
+      <MicrosoftWindowsAppSDKFilesExcluded Include="%(WindowsAppSdkComponentPackages.Identity)metadata\**\*.winmd;%(_WinUiComponentRuntime.Identity)**\*.winmd" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="FilterWinUiReferencePayload" BeforeTargets="_CopyFilesMarkedCopyLocal">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)"
+                               Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.winmd'
+                                       Or '%(ReferenceCopyLocalPaths.Extension)' == '.pdb'
+                                       Or '%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'WinUIEditor.xml'" />
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)"
+                               Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.mui'
+                                      And '%(ReferenceCopyLocalPaths.DestinationSubDirectory)' != 'en-US\'
+                                      And '%(ReferenceCopyLocalPaths.DestinationSubDirectory)' != 'zh-CN\'" />
+    </ItemGroup>
+  </Target>
+</Project>

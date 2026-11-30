@@ -106,6 +106,7 @@
     <ClInclude Include="..\shared\rpc\include\transport_crypto.h" />
     <ClInclude Include="..\shared\rpc\include\wire_json.h" />
     <ClInclude Include="core\include\client_directory.h" />
+    <ClInclude Include="core\include\client_online_times.h" />
     <ClInclude Include="core\include\client_state.h" />
     <ClInclude Include="core\include\command_registry.h" />
     <ClInclude Include="core\include\rpc_request_router.h" />

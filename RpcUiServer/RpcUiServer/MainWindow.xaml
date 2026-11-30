@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="RpcUiServer.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="PaperPlane Remote Shell">
+    <Grid x:Name="Root" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+          Loaded="WorkspaceLoaded">
+        <Grid.Resources>
+            <Style x:Key="SettingsCardStyle" TargetType="Border">
+                <Setter Property="Padding" Value="16,12"/>
+                <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+            </Style>
+            <Style x:Key="SettingsRowStyle" TargetType="Grid">
+                <Setter Property="MinHeight" Value="46"/>
+                <Setter Property="ColumnSpacing" Value="12"/>
+                <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+            </Style>
+            <Style x:Key="SettingsLabelStyle" TargetType="TextBlock">
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <Style x:Key="SettingsSwitchStyle" TargetType="ToggleSwitch">
+                <Setter Property="MinWidth" Value="0"/>
+                <Setter Property="Width" Value="48"/>
+                <Setter Property="OnContent" Value=""/>
+                <Setter Property="OffContent" Value=""/>
+                <Setter Property="HorizontalAlignment" Value="Center"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <Style x:Key="ShellColorPickerStyle" TargetType="ColorPicker">
+                <Setter Property="HorizontalAlignment" Value="Center"/>
+                <Setter Property="ColorSpectrumShape" Value="Ring"/>
+                <Setter Property="IsAlphaEnabled" Value="False"/>
+                <Setter Property="IsAlphaTextInputVisible" Value="False"/>
+                <Setter Property="IsHexInputVisible" Value="True"/>
+            </Style>
+            <Style x:Key="SessionCloseStyle" TargetType="Button">
+                <Setter Property="Background" Value="{ThemeResource SubtleFillColorTransparentBrush}"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Padding" Value="4"/>
+                <Setter Property="Width" Value="32"/>
+                <Setter Property="Height" Value="32"/>
+            </Style>
+            <DataTemplate x:Key="HostRowTemplate">
+                <Grid ColumnDefinitions="2*,*,*,*,164" ColumnSpacing="12" Padding="8,10">
+                    <StackPanel Spacing="2">
+                        <TextBlock x:Name="HostName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="HostDetails" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="未上报" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock Grid.Column="2" Text="未上报" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock x:Name="HostAvailability" Grid.Column="3" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="HostOnlineSince" Grid.Column="4" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                </Grid>
+            </DataTemplate>
+        </Grid.Resources>
+
+        <NavigationView x:Name="Navigation" PaneDisplayMode="Auto" OpenPaneLength="212"
+                        CompactPaneLength="48" CompactModeThresholdWidth="0"
+                        IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="True"
+                        IsSettingsVisible="False"
+                        AutomationProperties.AutomationId="WorkspaceNavigation">
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="HomeItem" Content="首页" Icon="Home"
+                                    AutomationProperties.AutomationId="HomeNavigation"/>
+            </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Name="SettingsItem" Content="设置" Icon="Setting"
+                                    AutomationProperties.AutomationId="SettingsNavigation"/>
+            </NavigationView.FooterMenuItems>
+            <Grid RowDefinitions="Auto,*">
+                <TextBlock x:Name="WorkspaceTitle" Text="PaperPlane Remote Shell" Style="{StaticResource TitleTextBlockStyle}"
+                           Margin="24,16,24,12" AutomationProperties.HeadingLevel="Level1"/>
+                <Grid Grid.Row="1" Background="{ThemeResource LayerFillColorDefaultBrush}">
+                    <Grid x:Name="HomePage" Padding="24,20,24,24" RowDefinitions="Auto,Auto,*" RowSpacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock Text="可连接主机" Style="{StaticResource SubtitleTextBlockStyle}"
+                                       VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="RefreshButton" Content="刷新" Click="RefreshClicked"
+                                        AutomationProperties.AutomationId="RefreshHosts"/>
+                                <Button x:Name="OpenButton" Content="打开 Shell"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        AutomationProperties.AutomationId="OpenShell"/>
+                            </StackPanel>
+                        </Grid>
+                        <Grid Grid.Row="1" Padding="20,8,32,8" ColumnDefinitions="2*,*,*,*,164" ColumnSpacing="12"
+                              Background="{ThemeResource LayerFillColorDefaultBrush}">
+                            <TextBlock Text="主机" FontWeight="SemiBold"/>
+                            <TextBlock Text="IP 地址" Grid.Column="1" FontWeight="SemiBold"/>
+                            <TextBlock Text="指纹" Grid.Column="2" FontWeight="SemiBold"/>
+                            <TextBlock Text="状态" Grid.Column="3" FontWeight="SemiBold"/>
+                            <TextBlock Text="上线时间" Grid.Column="4" FontWeight="SemiBold"/>
+                        </Grid>
+                        <ListView x:Name="HostList" Grid.Row="2" SelectionMode="Single"
+                                  AutomationProperties.AutomationId="HostList"
+                                  AutomationProperties.Name="可连接主机"/>
+                        <TextBlock x:Name="EmptyHosts" Grid.Row="2" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" IsHitTestVisible="False" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   AutomationProperties.AutomationId="EmptyHosts"/>
+                    </Grid>
+                    <ContentPresenter x:Name="SessionPage" Visibility="Collapsed"
+                                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                    <Grid x:Name="SettingsPage" Visibility="Collapsed" RowDefinitions="Auto,*">
+                        <InfoBar x:Name="SettingsNotice" Title="设置" Severity="Warning" Margin="24,12,24,0"/>
+                        <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                                      HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto"
+                                      AutomationProperties.AutomationId="SettingsSections">
+                            <StackPanel Padding="24,16,24,24" Spacing="12">
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                            <SymbolIcon Symbol="Setting"/>
+                                            <TextBlock Text="通用" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1"/>
+                                        </StackPanel>
+                                        <Grid Style="{StaticResource SettingsRowStyle}" ColumnDefinitions="*,156">
+                                            <TextBlock Text="开机自启" Style="{StaticResource SettingsLabelStyle}"/>
+                                            <ToggleSwitch x:Name="AutoStartChoice" Grid.Column="1" Style="{StaticResource SettingsSwitchStyle}"
+                                                AutomationProperties.Name="开机自启" AutomationProperties.AutomationId="AutoStart"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource SettingsRowStyle}" ColumnDefinitions="*,156">
+                                            <TextBlock Text="最小化到系统托盘" Style="{StaticResource SettingsLabelStyle}"/>
+                                            <ToggleSwitch x:Name="MinimizeToTrayChoice" Grid.Column="1" Style="{StaticResource SettingsSwitchStyle}"
+                                                AutomationProperties.Name="最小化到系统托盘" AutomationProperties.AutomationId="MinimizeToTray"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource SettingsRowStyle}" ColumnDefinitions="*,156">
+                                            <TextBlock Text="关闭主窗口时最小化" Style="{StaticResource SettingsLabelStyle}"/>
+                                            <ToggleSwitch x:Name="MinimizeOnCloseChoice" Grid.Column="1" Style="{StaticResource SettingsSwitchStyle}"
+                                                AutomationProperties.Name="关闭主窗口时最小化" AutomationProperties.AutomationId="MinimizeOnClose"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource SettingsRowStyle}" ColumnDefinitions="*,156">
+                                            <TextBlock Text="设备上线通知" Style="{StaticResource SettingsLabelStyle}"/>
+                                            <ToggleSwitch x:Name="NotifyOnlineChoice" Grid.Column="1" Style="{StaticResource SettingsSwitchStyle}"
+                                                AutomationProperties.Name="设备上线通知" AutomationProperties.AutomationId="NotifyDeviceOnline"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource SettingsRowStyle}" ColumnDefinitions="*,156">
+                                            <TextBlock Text="设备下线通知" Style="{StaticResource SettingsLabelStyle}"/>
+                                            <ToggleSwitch x:Name="NotifyOfflineChoice" Grid.Column="1" Style="{StaticResource SettingsSwitchStyle}"
+                                                AutomationProperties.Name="设备下线通知" AutomationProperties.AutomationId="NotifyDeviceOffline"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource SettingsRowStyle}" ColumnDefinitions="*,156" Margin="0,4,0,0">
+                                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                <TextBlock Text="Core 监听端口" Style="{StaticResource SettingsLabelStyle}"/>
+                                                <TextBlock Text="下次启动 Core 时生效" Style="{StaticResource CaptionTextBlockStyle}"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            </StackPanel>
+                                            <NumberBox x:Name="CorePortChoice" Grid.Column="1" Width="116" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Minimum="1" Maximum="65535" SpinButtonPlacementMode="Hidden"
+                                                AutomationProperties.Name="Core 监听端口" AutomationProperties.AutomationId="CorePort"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource SettingsRowStyle}" BorderThickness="0" ColumnDefinitions="*,156" Margin="0,4,0,0">
+                                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                <TextBlock Text="命令超时（秒）" Style="{StaticResource SettingsLabelStyle}"/>
+                                                <TextBlock Text="0 表示不限时" Style="{StaticResource CaptionTextBlockStyle}"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            </StackPanel>
+                                            <NumberBox x:Name="CommandTimeoutChoice" Grid.Column="1" Width="116" HorizontalAlignment="Center"
+                                                VerticalAlignment="Center" Minimum="0" Maximum="4294967295" SpinButtonPlacementMode="Hidden"
+                                                AutomationProperties.Name="命令超时（秒）"
+                                                AutomationProperties.AutomationId="CommandTimeout"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                            <SymbolIcon Symbol="Pictures"/>
+                                            <TextBlock Text="外观" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1"/>
+                                        </StackPanel>
+                                        <Grid Style="{StaticResource SettingsRowStyle}" BorderThickness="0" ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="应用主题" Style="{StaticResource SettingsLabelStyle}"/>
+                                            <ComboBox x:Name="ThemeChoice" Grid.Column="1" Width="156" VerticalAlignment="Center"
+                                                AutomationProperties.Name="应用主题" AutomationProperties.AutomationId="AppTheme">
+                                                <ComboBoxItem Content="跟随系统"/><ComboBoxItem Content="深色"/><ComboBoxItem Content="浅色"/>
+                                            </ComboBox>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+                                            <SymbolIcon Symbol="Font"/>
+                                            <TextBlock Text="Shell 风格" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1"/>
+                                        </StackPanel>
+                                        <Grid Style="{StaticResource SettingsRowStyle}" ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="配色" Style="{StaticResource SettingsLabelStyle}"/>
+                                            <ComboBox x:Name="PaletteChoice" Grid.Column="1" Width="156" VerticalAlignment="Center"
+                                                AutomationProperties.Name="Shell 配色" AutomationProperties.AutomationId="ShellPalette">
+                                                <ComboBoxItem Content="石墨"/><ComboBoxItem Content="琥珀"/><ComboBoxItem Content="纸白"/><ComboBoxItem Content="自定义"/>
+                                            </ComboBox>
+                                        </Grid>
+                                        <Grid Style="{StaticResource SettingsRowStyle}" ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="字体" Style="{StaticResource SettingsLabelStyle}"/>
+                                            <ComboBox x:Name="FontChoice" Grid.Column="1" Width="156" VerticalAlignment="Center"
+                                                AutomationProperties.Name="Shell 字体" AutomationProperties.AutomationId="ShellFont">
+                                                <ComboBoxItem Content="Cascadia Mono"/><ComboBoxItem Content="Consolas"/><ComboBoxItem Content="Courier New"/>
+                                            </ComboBox>
+                                        </Grid>
+                                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12">
+                                            <Button x:Name="BackgroundColor" AutomationProperties.AutomationId="ShellBackgroundColor"/>
+                                            <Button x:Name="ForegroundColor" AutomationProperties.AutomationId="ShellForegroundColor"/>
+                                            <Button x:Name="HighlightColor" AutomationProperties.AutomationId="ShellHighlightColor"/>
+                                        </StackPanel>
+                                        <Expander Header="语法高亮" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                            Margin="0,0,0,12" AutomationProperties.AutomationId="ShellSyntaxColors">
+                                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+                                                <Button x:Name="SyntaxCommandColor" HorizontalAlignment="Stretch"
+                                                    AutomationProperties.AutomationId="SyntaxCommandColor"/>
+                                                <Button x:Name="SyntaxVariableColor" Grid.Column="1" HorizontalAlignment="Stretch"
+                                                    AutomationProperties.AutomationId="SyntaxVariableColor"/>
+                                                <Button x:Name="SyntaxStringColor" Grid.Row="1" HorizontalAlignment="Stretch"
+                                                    AutomationProperties.AutomationId="SyntaxStringColor"/>
+                                                <Button x:Name="SyntaxNumberColor" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                                                    AutomationProperties.AutomationId="SyntaxNumberColor"/>
+                                                <Button x:Name="SyntaxOperatorColor" Grid.Row="2" HorizontalAlignment="Stretch"
+                                                    AutomationProperties.AutomationId="SyntaxOperatorColor"/>
+                                                <Button x:Name="SyntaxCommentColor" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch"
+                                                    AutomationProperties.AutomationId="SyntaxCommentColor"/>
+                                            </Grid>
+                                        </Expander>
+                                        <Border x:Name="ShellPreview" CornerRadius="{ThemeResource OverlayCornerRadius}" Padding="16"
+                                            BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock x:Name="PromptPreview" Text="C:\ &gt; echo Hello"/>
+                                                <TextBlock x:Name="TextPreview" Text="Hello"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource SettingsCardStyle}">
+                                    <StackPanel Spacing="10">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <SymbolIcon Symbol="Help"/>
+                                            <TextBlock Text="关于" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1"/>
+                                        </StackPanel>
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                            <Border CornerRadius="6" Width="48" Height="48">
+                                                <Image Width="48" Height="48" AutomationProperties.Name="PaperPlane Remote Shell 标志"
+                                                    AutomationProperties.AutomationId="AboutLogo">
+                                                    <Image.Source>
+                                                        <BitmapImage UriSource="ms-appx:///Assets/PaperPlaneRemoteShell-Fluent.png" DecodePixelWidth="128"/>
+                                                    </Image.Source>
+                                                </Image>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                <TextBlock Text="PaperPlane Remote Shell" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                <TextBlock Text="作者 · PaperPlane" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    AutomationProperties.AutomationId="AboutAuthor"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </NavigationView>
+        <Border x:Name="CoreNotice" Canvas.ZIndex="1" Margin="24" Padding="14,8,8,10"
+            VerticalAlignment="Bottom" HorizontalAlignment="Right" MaxWidth="560" Visibility="Collapsed"
+            Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}" AutomationProperties.AutomationId="CoreNotice"
+            AutomationProperties.Name="Core 连接" AutomationProperties.LiveSetting="Polite">
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="5">
+                <FontIcon Glyph="&#xE7BA;" FontSize="16" Margin="0,7,0,0" VerticalAlignment="Top"
+                    Foreground="{ThemeResource SystemFillColorCautionBrush}"/>
+                <TextBlock Grid.Column="1" Text="Core 连接" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock x:Name="CoreNoticeMessage" Grid.Row="1" Grid.Column="1"
+                    TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Button Grid.Column="2" HorizontalAlignment="Right" Click="CoreNoticeDismissed"
+                    Style="{StaticResource SessionCloseStyle}" ToolTipService.ToolTip="关闭"
+                    AutomationProperties.Name="关闭 Core 提示" AutomationProperties.AutomationId="CloseButton">
+                    <SymbolIcon Symbol="Cancel"/>
+                </Button>
+                <Button x:Name="ConnectButton" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Right"
+                    Content="连接 Core" Click="ConnectClicked" AutomationProperties.AutomationId="ConnectCore"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

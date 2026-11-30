@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;inl;inc</Extensions>
+    </Filter>
+    <Filter Include="Header Files\Startup" />
+    <Filter Include="Header Files\Application" />
+    <Filter Include="Header Files\Application\Settings" />
+    <Filter Include="Header Files\Application\Terminal" />
+    <Filter Include="Header Files\Application\Workspace" />
+    <Filter Include="Header Files\Infrastructure" />
+    <Filter Include="Header Files\Infrastructure\Core" />
+    <Filter Include="Header Files\Infrastructure\Settings" />
+    <Filter Include="Header Files\Infrastructure\Windows" />
+    <Filter Include="Header Files\Views" />
+    <Filter Include="Header Files\Views\Desktop" />
+    <Filter Include="Header Files\Views\Settings" />
+    <Filter Include="Header Files\Views\Terminal" />
+    <Filter Include="Header Files\Views\Workspace" />
+    <Filter Include="Header Files\Third Party" />
+    <Filter Include="Header Files\Third Party\Scintilla" />
+    <Filter Include="Header Files\Resources" />
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;idl</Extensions>
+    </Filter>
+    <Filter Include="Source Files\Startup" />
+    <Filter Include="Source Files\Application" />
+    <Filter Include="Source Files\Application\Settings" />
+    <Filter Include="Source Files\Application\Terminal" />
+    <Filter Include="Source Files\Application\Workspace" />
+    <Filter Include="Source Files\Infrastructure" />
+    <Filter Include="Source Files\Infrastructure\Core" />
+    <Filter Include="Source Files\Infrastructure\Settings" />
+    <Filter Include="Source Files\Views" />
+    <Filter Include="Source Files\Views\Desktop" />
+    <Filter Include="Source Files\Views\Settings" />
+    <Filter Include="Source Files\Views\Terminal" />
+    <Filter Include="Source Files\Views\Workspace" />
+    <Filter Include="Source Files\Generated" />
+    <Filter Include="Resource Files">
+      <UniqueIdentifier>{67DA6AB6-F800-4C08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>xaml;rc;ico;png;jpg;jpeg;bmp;resw;manifest</Extensions>
+    </Filter>
+    <Filter Include="Resource Files\XAML" />
+    <Filter Include="Resource Files\Assets" />
+    <Filter Include="Resource Files\Configuration" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="App.xaml.h"><Filter>Header Files\Startup</Filter></ClInclude>
+    <ClInclude Include="include\pch.h"><Filter>Header Files\Startup</Filter></ClInclude>
+    <ClInclude Include="MainWindow.xaml.h"><Filter>Header Files\Views\Workspace</Filter></ClInclude>
+    <ClInclude Include="include\Application\Appearance.h"><Filter>Header Files\Application\Settings</Filter></ClInclude>
+    <ClInclude Include="include\Application\GeneralPreferences.h"><Filter>Header Files\Application\Settings</Filter></ClInclude>
+    <ClInclude Include="include\Application\SettingsStore.h"><Filter>Header Files\Application\Settings</Filter></ClInclude>
+    <ClInclude Include="include\Application\HostWorkspace.h"><Filter>Header Files\Application\Workspace</Filter></ClInclude>
+    <ClInclude Include="include\Application\CoreGateway.h"><Filter>Header Files\Application\Workspace</Filter></ClInclude>
+    <ClInclude Include="include\Application\CommandHistory.h"><Filter>Header Files\Application\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Application\ShellTask.h"><Filter>Header Files\Application\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Application\ShellTraceFilter.h"><Filter>Header Files\Application\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Application\ShellTranscript.h"><Filter>Header Files\Application\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Application\TerminalCommand.h"><Filter>Header Files\Application\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Assets\ResourceIds.h"><Filter>Header Files\Resources</Filter></ClInclude>
+    <ClInclude Include="include\Infrastructure\RegistrySettingsStore.h"><Filter>Header Files\Infrastructure\Settings</Filter></ClInclude>
+    <ClInclude Include="include\Infrastructure\CoreConnection.h"><Filter>Header Files\Infrastructure\Core</Filter></ClInclude>
+    <ClInclude Include="include\Infrastructure\CoreProcess.h"><Filter>Header Files\Infrastructure\Core</Filter></ClInclude>
+    <ClInclude Include="include\Infrastructure\CoreTaskState.h"><Filter>Header Files\Infrastructure\Core</Filter></ClInclude>
+    <ClInclude Include="include\Infrastructure\ExecutablePath.h"><Filter>Header Files\Infrastructure\Windows</Filter></ClInclude>
+    <ClInclude Include="include\Views\EntranceMotion.h"><Filter>Header Files\Views\Workspace</Filter></ClInclude>
+    <ClInclude Include="include\Views\SessionIcon.h"><Filter>Header Files\Views\Workspace</Filter></ClInclude>
+    <ClInclude Include="include\Views\RingColorPicker.h"><Filter>Header Files\Views\Settings</Filter></ClInclude>
+    <ClInclude Include="include\Views\ShellView.h"><Filter>Header Files\Views\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Views\TerminalEditor.h"><Filter>Header Files\Views\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Views\TerminalHistoryView.h"><Filter>Header Files\Views\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Views\TerminalInteraction.h"><Filter>Header Files\Views\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Views\TerminalLexer.h"><Filter>Header Files\Views\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Views\TerminalSelection.h"><Filter>Header Files\Views\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Views\TerminalViewport.h"><Filter>Header Files\Views\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\ThirdParty\Scintilla\ILexer.h"><Filter>Header Files\Third Party\Scintilla</Filter></ClInclude>
+    <ClInclude Include="include\ThirdParty\Scintilla\Sci_Position.h"><Filter>Header Files\Third Party\Scintilla</Filter></ClInclude>
+    <None Include="include\ThirdParty\Scintilla\License.txt"><Filter>Header Files\Third Party\Scintilla</Filter></None>
+    <ClInclude Include="include\Views\WindowDialogs.h"><Filter>Header Files\Views\Workspace</Filter></ClInclude>
+    <ClInclude Include="include\Views\WindowNavigation.h"><Filter>Header Files\Views\Workspace</Filter></ClInclude>
+    <ClInclude Include="include\Views\WindowSettings.h"><Filter>Header Files\Views\Settings</Filter></ClInclude>
+    <ClInclude Include="include\Views\WorkspaceTray.h"><Filter>Header Files\Views\Desktop</Filter></ClInclude>
+    <ClInclude Include="include\Views\WorkspaceWindowSizing.h"><Filter>Header Files\Views\Desktop</Filter></ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="App.xaml.cpp"><Filter>Source Files\Startup</Filter></ClCompile>
+    <ClCompile Include="src\pch.cpp"><Filter>Source Files\Startup</Filter></ClCompile>
+    <ClCompile Include="src\Application\Appearance.cpp"><Filter>Source Files\Application\Settings</Filter></ClCompile>
+    <ClCompile Include="src\Application\HostWorkspace.cpp"><Filter>Source Files\Application\Workspace</Filter></ClCompile>
+    <ClCompile Include="src\Application\CommandHistory.cpp"><Filter>Source Files\Application\Terminal</Filter></ClCompile>
+    <ClCompile Include="src\Application\ShellTraceFilter.cpp"><Filter>Source Files\Application\Terminal</Filter></ClCompile>
+    <ClCompile Include="src\Application\ShellTranscript.cpp"><Filter>Source Files\Application\Terminal</Filter></ClCompile>
+    <ClCompile Include="src\Infrastructure\AppearanceStore.cpp"><Filter>Source Files\Infrastructure\Settings</Filter></ClCompile>
+    <ClCompile Include="src\Infrastructure\GeneralPreferencesStore.cpp"><Filter>Source Files\Infrastructure\Settings</Filter></ClCompile>
+    <ClCompile Include="src\Infrastructure\CoreConnection.cpp"><Filter>Source Files\Infrastructure\Core</Filter></ClCompile>
+    <ClCompile Include="src\Infrastructure\CoreProcess.cpp"><Filter>Source Files\Infrastructure\Core</Filter></ClCompile>
+    <ClCompile Include="MainWindow.xaml.cpp"><Filter>Source Files\Views\Workspace</Filter></ClCompile>
+    <ClCompile Include="src\Views\EntranceMotion.cpp"><Filter>Source Files\Views\Workspace</Filter></ClCompile>
+    <ClCompile Include="src\Views\SessionIcon.cpp"><Filter>Source Files\Views\Workspace</Filter></ClCompile>
+    <ClCompile Include="src\Views\WindowNavigation.cpp"><Filter>Source Files\Views\Workspace</Filter></ClCompile>
+    <ClCompile Include="src\Views\WindowSettings.cpp"><Filter>Source Files\Views\Settings</Filter></ClCompile>
+    <ClCompile Include="src\Views\WindowAppearance.cpp"><Filter>Source Files\Views\Settings</Filter></ClCompile>
+    <ClCompile Include="src\Views\RingColorPicker.cpp"><Filter>Source Files\Views\Settings</Filter></ClCompile>
+    <ClCompile Include="src\Views\ShellView.cpp"><Filter>Source Files\Views\Terminal</Filter></ClCompile>
+    <ClCompile Include="src\Views\TerminalEditor.cpp"><Filter>Source Files\Views\Terminal</Filter></ClCompile>
+    <ClCompile Include="src\Views\TerminalHistoryView.cpp"><Filter>Source Files\Views\Terminal</Filter></ClCompile>
+    <ClCompile Include="src\Views\TerminalInteraction.cpp"><Filter>Source Files\Views\Terminal</Filter></ClCompile>
+    <ClCompile Include="src\Views\TerminalLexer.cpp"><Filter>Source Files\Views\Terminal</Filter></ClCompile>
+    <ClCompile Include="src\Views\TerminalSelection.cpp"><Filter>Source Files\Views\Terminal</Filter></ClCompile>
+    <ClCompile Include="src\Views\TerminalViewport.cpp"><Filter>Source Files\Views\Terminal</Filter></ClCompile>
+    <ClCompile Include="src\Views\WindowTrayCommands.cpp"><Filter>Source Files\Views\Desktop</Filter></ClCompile>
+    <ClCompile Include="src\Views\WorkspaceTray.cpp"><Filter>Source Files\Views\Desktop</Filter></ClCompile>
+    <ClCompile Include="src\Views\WorkspaceWindowSizing.cpp"><Filter>Source Files\Views\Desktop</Filter></ClCompile>
+    <ClCompile Include="$(GeneratedFilesDir)module.g.cpp"><Filter>Source Files\Generated</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml"><Filter>Resource Files\XAML</Filter></ApplicationDefinition>
+    <Page Include="MainWindow.xaml"><Filter>Resource Files\XAML</Filter></Page>
+    <Page Include="Xaml\ShellResources.xaml"><Filter>Resource Files\XAML</Filter></Page>
+    <Midl Include="MainWindow.idl"><Filter>Resource Files\XAML</Filter></Midl>
+    <ResourceCompile Include="Assets\AppIcon.rc"><Filter>Resource Files\Assets</Filter></ResourceCompile>
+    <Content Include="Assets\InterruptCommand.png"><Filter>Resource Files\Assets</Filter></Content>
+    <Content Include="Assets\PaperPlaneRemoteShell-Fluent.png"><Filter>Resource Files\Assets</Filter></Content>
+    <None Include="Assets\PaperPlaneRemoteShell.ico"><Filter>Resource Files\Assets</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <Manifest Include="app.manifest"><Filter>Resource Files\Configuration</Filter></Manifest>
+    <None Include="Build\WinUiOutput.targets"><Filter>Resource Files\Configuration</Filter></None>
+    <None Include="packages.config"><Filter>Resource Files\Configuration</Filter></None>
+  </ItemGroup>
+</Project>

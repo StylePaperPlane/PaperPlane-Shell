@@ -1,0 +1,3 @@
+#include "Assets/ResourceIds.h"
+
+IDI_PAPER_PLANE ICON "Assets\\PaperPlaneRemoteShell.ico"

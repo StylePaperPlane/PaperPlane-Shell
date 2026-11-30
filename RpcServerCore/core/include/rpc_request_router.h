@@ -6,9 +6,11 @@
 #include "server_event_sink.h"
 #include "server_state.h"
 
+class ClientOnlineTimes;
+
 class RpcRequestRouter {
 public:
-    RpcRequestRouter(ServerState& state, ServerEventSink& events);
+    RpcRequestRouter(ServerState& state, ServerEventSink& events, ClientOnlineTimes& onlineTimes);
 
     std::string HandleRequest(const std::string& requestJson);
 
@@ -20,4 +22,5 @@ private:
 
     ServerState& state_;
     ServerEventSink& events_;
+    ClientOnlineTimes& onlineTimes_;
 };

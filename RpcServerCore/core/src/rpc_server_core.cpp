@@ -10,6 +10,7 @@
 
 #include "api_resolver.h"
 #include "client_directory.h"
+#include "client_online_times.h"
 #include "client_state.h"
 #include "command_registry.h"
 #include "message.h"
@@ -43,6 +44,7 @@ struct RpcServerCore::Impl {
 
     RpcServerCoreOptions options;
     ServerState state;
+    ClientOnlineTimes onlineTimes;
     ServerEventSink* eventSink = nullptr;
     std::unique_ptr<RpcRequestRouter> router;
     std::jthread watchdog;
@@ -64,7 +66,7 @@ struct RpcServerCore::Impl {
                 now,
                 rpcconfig::kClientTimeoutMs);
             for (const auto& client : removed) {
-                eventSink->OnClientDisconnected(SnapshotClient(*client));
+                eventSink->OnClientDisconnected(onlineTimes.Remove(SnapshotClient(*client)));
             }
         }
     }
@@ -138,7 +140,7 @@ bool RpcServerCore::Start(ServerEventSink& eventSink) {
 
     impl_->eventSink = &eventSink;
     impl_->router =
-        std::make_unique<RpcRequestRouter>(impl_->state, eventSink);
+        std::make_unique<RpcRequestRouter>(impl_->state, eventSink, impl_->onlineTimes);
     SetRpcRequestRouter(impl_->router.get());
     status = RpcServerListen(
         1,
@@ -185,7 +187,7 @@ std::vector<ServerClientSnapshot> RpcServerCore::Clients() const {
     std::vector<ServerClientSnapshot> result;
     result.reserve(clients.size());
     for (const auto& client : clients) {
-        result.push_back(SnapshotClient(*client));
+        result.push_back(impl_->onlineTimes.WithTime(SnapshotClient(*client)));
     }
     return result;
 }

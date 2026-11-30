@@ -3,15 +3,18 @@
 #include <utility>
 
 #include "client_directory.h"
+#include "client_online_times.h"
 #include "transport_config.h"
 
 namespace protocol = async_command_protocol;
 
 RpcRequestRouter::RpcRequestRouter(
     ServerState& state,
-    ServerEventSink& events)
+    ServerEventSink& events,
+    ClientOnlineTimes& onlineTimes)
     : state_(state),
-      events_(events) {}
+      events_(events),
+      onlineTimes_(onlineTimes) {}
 
 std::string RpcRequestRouter::HandleAuthRequest(
     const protocol::Request& request) {
@@ -23,7 +26,7 @@ std::string RpcRequestRouter::HandleAuthRequest(
     const auto registration =
         state_.clients.Register(request.clientId);
     if (registration.isNew) {
-        events_.OnClientConnected(SnapshotClient(*registration.client));
+        events_.OnClientConnected(onlineTimes_.Record(SnapshotClient(*registration.client)));
     }
     return protocol::EncodeAuthenticationResponse(true);
 }
@@ -45,7 +48,7 @@ std::string RpcRequestRouter::HandleHeartbeat(
             stateChanged;
     }
     if (stateChanged) {
-        events_.OnClientStateChanged(SnapshotClient(*client));
+        events_.OnClientStateChanged(onlineTimes_.WithTime(SnapshotClient(*client)));
     }
     if (!request.asyncCommandsSupported) {
         return protocol::EncodeHeartbeatResponse(
