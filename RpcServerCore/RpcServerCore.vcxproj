@@ -57,8 +57,8 @@
   <ImportGroup Label="Shared" />
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
-    <OutDir>$(RpcInjectionRoot)artifacts\bin\$(Platform)\$(Configuration)\server\</OutDir>
-    <IntDir>$(RpcInjectionRoot)artifacts\obj\$(Platform)\$(Configuration)\server\$(ProjectName)\</IntDir>
+    <OutDir>$(PaperPlaneShelRoot)artifacts\bin\$(Platform)\$(Configuration)\server\</OutDir>
+    <IntDir>$(PaperPlaneShelRoot)artifacts\obj\$(Platform)\$(Configuration)\server\$(ProjectName)\</IntDir>
     <TargetName>RpcServerCore</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup>

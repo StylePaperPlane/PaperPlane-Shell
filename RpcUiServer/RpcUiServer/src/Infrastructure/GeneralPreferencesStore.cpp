@@ -13,7 +13,7 @@ namespace {
 constexpr wchar_t kSettingsKey[] = L"Software\\RpcUiServer";
 constexpr wchar_t kGeneralValue[] = L"General.v1";
 constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr wchar_t kRunValue[] = L"PaperPlaneRemoteShell";
+constexpr wchar_t kRunValue[] = L"PaperPlane-Shel";
 constexpr DWORD kMinimizeToTray = 1;
 constexpr DWORD kMinimizeOnClose = 2;
 constexpr DWORD kNotifyOnline = 4;

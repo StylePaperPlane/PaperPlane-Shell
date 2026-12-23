@@ -23,7 +23,7 @@ if (-not (Test-Path -LiteralPath $LlvmConfig)) {
     throw "LLVMConfig.cmake was not found under '$LlvmRoot'."
 }
 
-$Mutex = [System.Threading.Mutex]::new($false, "RpcInjection.LLVMObfuscator")
+$Mutex = [System.Threading.Mutex]::new($false, "PaperPlane-Shel.LLVMObfuscator")
 $MutexAcquired = $false
 try {
     $MutexAcquired = $Mutex.WaitOne([TimeSpan]::FromMinutes(5))

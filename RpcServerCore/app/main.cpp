@@ -34,7 +34,7 @@ BOOL WINAPI OnConsoleControl(DWORD control) {
 void Usage() {
         std::printf("Usage: RpcServerCore.exe --endpoint <port> [--pipe <name>]\n"
         "  --endpoint <port>  Existing RPC listener TCP port (1-65535)\n"
-        "  --pipe <name>      Local host pipe (default: RpcInjection.Core.v1)\n"
+        "  --pipe <name>      Local host pipe (default: PaperPlane-Shel.Core.v1)\n"
         "  -h, --help         Show this help\n"
         "Core remains running when hosts disconnect. Ctrl+C stops Core.\n");
 }

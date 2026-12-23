@@ -57,8 +57,8 @@
   <ImportGroup Label="Shared" />
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
-    <OutDir>$(RpcInjectionRoot)artifacts\lib\$(Platform)\$(Configuration)\shared\</OutDir>
-    <IntDir>$(RpcInjectionRoot)artifacts\obj\$(Platform)\$(Configuration)\shared\$(ProjectName)\</IntDir>
+    <OutDir>$(PaperPlaneShelRoot)artifacts\lib\$(Platform)\$(Configuration)\shared\</OutDir>
+    <IntDir>$(PaperPlaneShelRoot)artifacts\obj\$(Platform)\$(Configuration)\shared\$(ProjectName)\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>

@@ -39,6 +39,6 @@ bool ParseServerOptions(
 void PrintServerUsage() {
     std::printf(
         "Usage: ConsoleHost.exe [--pipe <name>]\n"
-        "  --pipe <name>     Local Core pipe (default: RpcInjection.Core.v1)\n"
+        "  --pipe <name>     Local Core pipe (default: PaperPlane-Shel.Core.v1)\n"
         "  -h, --help        Show this help\n");
 }

@@ -13,7 +13,7 @@ namespace {
 
 constexpr size_t kConfigMappingCapacity = 3;
 constexpr rpc::api::ObfuscatedAscii kConfigMappingFormat{
-    "Local\\RpcInjection.ClientConfig.%lu"};
+    "Local\\PaperPlane-Shel.ClientConfig.%lu"};
 
 bool SetMappingName(DWORD processId, wchar_t (&name)[kConfigMappingCapacity * 32]) {
     const std::wstring format =

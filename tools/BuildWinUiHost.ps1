@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
-$solution = Join-Path $root 'RpcInjection.sln'
+$solution = Join-Path $root 'PaperPlane-Shel.sln'
 $project = Join-Path $root 'RpcUiServer\RpcUiServer\RpcUiServer.vcxproj'
 $packages = Join-Path $root 'packages'
 $vswhere = Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft Visual Studio\Installer\vswhere.exe'

@@ -4,7 +4,7 @@
 #include <string_view>
 
 namespace server_ipc {
-inline constexpr char kDefaultPipeName[] = "RpcInjection.Core.v1";
+inline constexpr char kDefaultPipeName[] = "PaperPlane-Shel.Core.v1";
 
 inline bool IsValidPipeName(std::string_view name) {
     return !name.empty() && name.size() <= 128 &&

@@ -9,7 +9,7 @@
 namespace rpc::ui {
 namespace {
 
-constexpr wchar_t kStartupMutex[] = L"Local\\PaperPlane.RemoteShell.Core.Startup.v1";
+constexpr wchar_t kStartupMutex[] = L"Local\\PaperPlane-Shel.Core.Startup.v1";
 constexpr ULONGLONG kStartupTimeoutMs = 10000;
 
 CoreProcessError Win32Error(std::string_view operation, DWORD code = GetLastError()) {
