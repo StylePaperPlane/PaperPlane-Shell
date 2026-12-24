@@ -35,6 +35,7 @@ public:
         std::string_view command,
         std::optional<std::uint32_t> timeoutSeconds) override;
     bool CancelCommand(std::string_view clientId) override;
+    bool ResizeTerminal(std::string_view clientId, TerminalSize size) override;
     bool SendInput(
         std::string_view clientId,
         std::string_view taskId,

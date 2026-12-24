@@ -12,6 +12,23 @@ struct ShellCompletionLine {
     std::optional<std::uint32_t> exitCode;
 };
 
+// Removes the echoed input line and final private separators without rewriting output bytes.
+class ShellCommandOutputFilter {
+public:
+    explicit ShellCommandOutputFilter(std::string_view echo);
+    void Append(std::string_view bytes, std::string& output);
+    void Flush(std::string& output);
+    void Finish(std::string& output);
+
+private:
+    void AppendWithTail(std::string_view bytes, std::string& output);
+
+    std::string echo_;
+    std::string prefix_;
+    std::string tail_;
+    bool pendingEcho_ = true;
+};
+
 std::string CreateShellPromptToken(std::uint32_t processId);
 std::string CreateShellInstanceId(std::uint32_t processId);
 std::string BuildShellPromptCommand(

@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdio>
 #include <random>
+#include <utility>
 
 namespace {
 
@@ -173,4 +174,68 @@ std::optional<ShellCompletionLine> ParseShellCompletionLine(
         }
     }
     return result;
+}
+
+ShellCommandOutputFilter::ShellCommandOutputFilter(std::string_view echo)
+    : echo_(echo) {
+    echo_ += "\r\n";
+}
+
+void ShellCommandOutputFilter::Append(
+    std::string_view bytes,
+    std::string& output) {
+    if (pendingEcho_) {
+        prefix_.append(bytes);
+        if (prefix_.size() < echo_.size() && echo_.starts_with(prefix_)) {
+            return;
+        }
+        pendingEcho_ = false;
+        if (prefix_.starts_with(echo_)) {
+            prefix_.erase(0, echo_.size());
+        }
+        const auto ready = std::exchange(prefix_, {});
+        AppendWithTail(ready, output);
+        return;
+    }
+    AppendWithTail(bytes, output);
+}
+
+void ShellCommandOutputFilter::Finish(std::string& output) {
+    if (pendingEcho_) {
+        pendingEcho_ = false;
+        if (prefix_.starts_with(echo_)) {
+            prefix_.erase(0, echo_.size());
+        }
+        tail_.append(prefix_);
+        prefix_.clear();
+    }
+    if (tail_.ends_with("\r\n\r\n")) {
+        tail_.resize(tail_.size() - 4);
+    }
+    Flush(output);
+}
+
+void ShellCommandOutputFilter::Flush(std::string& output) {
+    output.append(tail_);
+    tail_.clear();
+}
+
+void ShellCommandOutputFilter::AppendWithTail(
+    std::string_view bytes,
+    std::string& output) {
+    tail_.append(bytes);
+    // Only a trailing line-break run can belong to the private prompt separator.
+    std::size_t lineBytes = 0;
+    while (lineBytes < tail_.size() &&
+        lineBytes < 4 &&
+        (tail_[tail_.size() - 1 - lineBytes] == '\r' ||
+            tail_[tail_.size() - 1 - lineBytes] == '\n')) {
+        ++lineBytes;
+    }
+    if (lineBytes == tail_.size()) {
+        return;
+    }
+    const auto ready = tail_.size() - lineBytes;
+    output.append(tail_, 0, ready);
+    tail_.erase(0, ready);
 }

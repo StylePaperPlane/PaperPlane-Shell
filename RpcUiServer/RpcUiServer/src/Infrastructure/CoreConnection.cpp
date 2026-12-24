@@ -141,6 +141,10 @@ struct CoreConnection::Impl final : ServerEventSink {
 
     void Apply(const CoreRequest& request, CoreReply& reply) {
         switch (request.action) {
+        case CoreAction::Resize:
+            if (!pipe->ResizeTerminal(request.client, request.terminal))
+                reply.error = "终端尺寸更新失败。";
+            break;
         case CoreAction::List:
             Publish(ClientList{pipe->Clients()});
             break;
@@ -187,7 +191,14 @@ CoreConnection::~CoreConnection() = default;
 void CoreConnection::Post(CoreRequest request) {
     {
         const std::lock_guard lock(impl_->mutex);
-        impl_->requests.push_back(std::move(request));
+        auto& queue = impl_->requests;
+        if (request.action == CoreAction::Resize && !queue.empty() &&
+            queue.back().action == CoreAction::Resize &&
+            queue.back().tab == request.tab) {
+            queue.back().terminal = request.terminal;
+        } else {
+            queue.push_back(std::move(request));
+        }
     }
     impl_->wake.notify_one();
 }

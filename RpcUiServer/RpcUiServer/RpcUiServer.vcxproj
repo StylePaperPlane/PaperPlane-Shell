@@ -168,6 +168,7 @@
     <ClInclude Include="include\Application\ShellTask.h" />
     <ClInclude Include="include\Application\ShellTraceFilter.h" />
     <ClInclude Include="include\Application\ShellTranscript.h" />
+    <ClInclude Include="include\Application\TerminalScreen.h" />
     <ClInclude Include="include\Application\TerminalCommand.h" />
     <ClInclude Include="include\Assets\ResourceIds.h" />
     <ClInclude Include="include\Infrastructure\CoreConnection.h" />
@@ -214,6 +215,7 @@
     <ClCompile Include="src\Application\HostWorkspace.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="src\Application\ShellTraceFilter.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="src\Application\ShellTranscript.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+    <ClCompile Include="src\Application\TerminalScreen.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="src\Infrastructure\AppearanceStore.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="src\Infrastructure\CoreConnection.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="src\Infrastructure\CoreProcess.cpp" />

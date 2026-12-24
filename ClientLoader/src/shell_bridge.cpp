@@ -2,19 +2,22 @@
 
 #include <Windows.h>
 
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <vector>
 
 #include "api_resolver.h"
+#include "async_command_types.h"
 #include "diag_log.h"
 #include "obfuscated_string.h"
+#include "shell_transport.h"
+#include "terminal_io.h"
 
 namespace {
 
 constexpr rpc::api::ObfuscatedAscii kDesktopName{"Winsta0\\Default"};
-constexpr rpc::api::ObfuscatedAscii kShellCommandLine{"cmd.exe /Q"};
 
 bool IsUsableHandle(HANDLE handle) {
     return handle != nullptr && handle != INVALID_HANDLE_VALUE;
@@ -205,7 +208,7 @@ int RunShellBridge() {
     }
 
     const HRESULT pseudoResult = createPseudoConsole(
-        COORD{120, 32},
+        terminal_io::Dimensions({}),
         ptyInputRead,
         ptyOutputWrite,
         0,
@@ -220,13 +223,13 @@ int RunShellBridge() {
     }
 
     SIZE_T attributeBytes = 0;
-    initializeAttributeList(nullptr, 1, 0, &attributeBytes);
+    initializeAttributeList(nullptr, 2, 0, &attributeBytes);
     attributeStorage.assign(attributeBytes, 0);
     attributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(
         attributeStorage.data());
     attributeListInitialized =
         attributeBytes != 0 &&
-        initializeAttributeList(attributeList, 1, 0, &attributeBytes);
+        initializeAttributeList(attributeList, 2, 0, &attributeBytes);
     if (!attributeListInitialized ||
         !updateAttribute(
             attributeList,
@@ -243,20 +246,30 @@ int RunShellBridge() {
 
     STARTUPINFOEXW startup{};
     startup.StartupInfo.cb = sizeof(startup);
-    startup.StartupInfo.dwFlags =
-        STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES;
+    startup.StartupInfo.dwFlags = STARTF_USESHOWWINDOW;
     startup.StartupInfo.wShowWindow = SW_HIDE;
     startup.lpAttributeList = attributeList;
+    if (!setHandleInformation(parentOutput, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) ||
+        !terminal_io::AttachOutput(startup, parentOutput)) {
+        cleanup();
+        return 5;
+    }
     std::wstring desktop = rpc::api::DecodeWideString(kDesktopName);
     startup.StartupInfo.lpDesktop = desktop.data();
-    std::wstring commandLine =
-        rpc::api::DecodeWideString(kShellCommandLine);
+    wchar_t systemPath[MAX_PATH]{};
+    const auto length = GetSystemDirectoryW(systemPath, MAX_PATH);
+    if (!length || length >= MAX_PATH) {
+        cleanup();
+        return 6;
+    }
+    const auto cmd = std::filesystem::path(systemPath) / L"cmd.exe";
+    std::wstring commandLine = L"cmd.exe /D /Q /V:OFF";
     if (!createProcessW(
-            nullptr,
+            cmd.c_str(),
             commandLine.data(),
             nullptr,
             nullptr,
-            FALSE,
+            TRUE,
             EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
             nullptr,
             nullptr,
@@ -276,6 +289,7 @@ int RunShellBridge() {
 
     std::thread upstream([&] {
         char buffer[4096];
+        std::string pending;
         while (true) {
             DWORD read = 0;
             if (!readFile(
@@ -295,46 +309,46 @@ int RunShellBridge() {
             }
             if (read == 0) {
                 DEBUG_ERROR("[SHELL-BRIDGE] Parent input closed.\n");
+                TerminateProcess(process.hProcess, ERROR_BROKEN_PIPE);
                 return;
             }
-            if (!WriteAll(
-                    ptyInputWrite,
-                    std::string_view(buffer, read))) {
-                DEBUG_ERROR(
-                    "[SHELL-BRIDGE] ConPTY input write failed error=",
-                    getLastError(),
-                    '\n');
-                return;
+            pending.append(buffer, read);
+            while (!pending.empty()) {
+                rpc::shell_transport::Frame frame;
+                const auto result = rpc::shell_transport::Take(pending, frame);
+                if (result == rpc::shell_transport::TakeResult::NeedMore) break;
+                if (result == rpc::shell_transport::TakeResult::Invalid) {
+                    TerminateProcess(process.hProcess, ERROR_INVALID_DATA);
+                    return;
+                }
+                bool written = false;
+                if (frame.kind == rpc::shell_transport::FrameKind::Input) {
+                    written = WriteAll(ptyInputWrite, frame.payload);
+                } else if (frame.kind == rpc::shell_transport::FrameKind::Interrupt) {
+                    written = WriteAll(
+                        ptyInputWrite,
+                        kAsyncCommandInterruptInput);
+                } else {
+                    const auto size = rpc::shell_transport::DecodeResize(frame);
+                    written = size && terminal_io::Resize(pseudoConsole, *size);
+                }
+                if (!written) {
+                    TerminateProcess(process.hProcess, ERROR_BROKEN_PIPE);
+                    return;
+                }
             }
         }
     });
-    std::thread downstream([&] {
-        char buffer[4096];
-        while (true) {
-            DWORD read = 0;
-            if (!readFile(
-                    ptyOutputRead,
-                    buffer,
-                    static_cast<DWORD>(sizeof(buffer)),
-                    &read,
-                    nullptr) ||
-                read == 0 ||
-                !WriteAll(
-                    parentOutput,
-                    std::string_view(buffer, read))) {
-                return;
-            }
-        }
-    });
+    std::thread downstream(terminal_io::DrainRedraws, ptyOutputRead);
 
     waitForSingleObject(process.hProcess, INFINITE);
     DWORD exitCode = 0;
     (void)getExitCodeProcess(process.hProcess, &exitCode);
+    CancelThreadIo(upstream.native_handle());
+    upstream.join();
     closePseudoConsole(pseudoConsole);
     pseudoConsole = nullptr;
     downstream.join();
-    CancelThreadIo(upstream.native_handle());
-    upstream.join();
 
     CloseHandleIfNeeded(process.hProcess);
     CloseHandleIfNeeded(ptyInputWrite);

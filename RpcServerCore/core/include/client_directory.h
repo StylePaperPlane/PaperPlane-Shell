@@ -12,12 +12,15 @@
 
 struct ClientRegistration {
     std::shared_ptr<ClientState> client;
-    bool isNew = false;
+    std::shared_ptr<ClientState> previous;
 };
 
 class ClientDirectory {
 public:
-    ClientRegistration Register(const std::string& id);
+    ClientRegistration Register(
+        const std::string& id,
+        const std::string& hostName,
+        std::string address);
     std::shared_ptr<ClientState> Find(const std::string& id) const;
     std::shared_ptr<ClientState> TouchAuthenticated(const std::string& id);
     std::shared_ptr<ClientState> FindBySessionIndex(int sessionIndex) const;

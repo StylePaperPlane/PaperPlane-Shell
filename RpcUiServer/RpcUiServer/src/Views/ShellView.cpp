@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <limits>
 #include <utility>
 
 #include "Application/CommandHistory.h"
@@ -82,7 +83,22 @@ struct ShellView::Impl {
     bool canSend = false;
     MenuFlyoutItem::Click_revoker interruptClick, clearClick, destroyClick;
     UIElement::PreviewKeyDown_revoker terminalKeys;
-    FrameworkElement::SizeChanged_revoker inputLineSize;
+    FrameworkElement::SizeChanged_revoker inputLineSize, scrollSize;
+    FrameworkElement::Loaded_revoker loaded;
+    TextBlock measure;
+
+    void UpdateTerminalSize() {
+        const auto width = inputLine.ActualWidth();
+        const auto height = scroll.ActualHeight() - inputLine.ActualHeight() - 10.0;
+        if (!scroll.IsLoaded() || width <= 0 || height <= 0) return;
+        constexpr float infinity = std::numeric_limits<float>::infinity();
+        measure.Measure({infinity, infinity});
+        const auto sample = measure.DesiredSize();
+        if (sample.Width <= 0 || sample.Height <= 0) return;
+        actions.resize(TerminalSize::Fit(
+            static_cast<int>(width * 32 / sample.Width),
+            static_cast<int>(height / sample.Height)));
+    }
 
     template<typename T>
     T Find(wchar_t const* name) { return root.FindName(name).as<T>(); }
@@ -110,8 +126,15 @@ struct ShellView::Impl {
           interaction(surface, input, output, prompt, promptSeparator, editor),
           viewport(scroll, inputLine, Find<Border>(L"TerminalScrollReserve"), interaction) {
         title.Text(name);
+        measure.Text(L"00000000000000000000000000000000");
+        measure.FontSize(output.FontSize());
+        loaded = scroll.Loaded(auto_revoke,
+            [this](auto const&, auto const&) { UpdateTerminalSize(); });
+        scrollSize = scroll.SizeChanged(auto_revoke,
+            [this](auto const&, auto const&) { UpdateTerminalSize(); });
         inputLineSize = inputLine.SizeChanged(auto_revoke, [this](auto const&, SizeChangedEventArgs const& args) {
             prompt.MaxWidth((std::max)(0.0, static_cast<double>(args.NewSize().Width) - 96.0));
+            UpdateTerminalSize();
         });
         interruptClick = interrupt.Click(auto_revoke, [this](auto const&, auto const&) { actions.interrupt(); });
         clearClick = clear.Click(auto_revoke, [this](auto const&, auto const&) {
@@ -149,7 +172,10 @@ struct ShellView::Impl {
                 if (const auto entry = commands.Navigate(key == VirtualKey::Up, editor.Text())) {
                     editor.Text(*entry);
                     interaction.FocusInput();
+                    viewport.FollowInput();
                 }
+            } else if (inputFocused && !editor.ReadOnly()) {
+                viewport.FollowInput();
             }
         });
     }
@@ -205,6 +231,8 @@ void ShellView::ApplyAppearance(const Appearance& appearance, bool highContrast)
     auto& view = *impl_;
     const auto family = FontFamily(hstring{kShellFonts[appearance.font]});
     view.output.FontFamily(family);
+    view.measure.FontFamily(family);
+    view.UpdateTerminalSize();
     view.prompt.FontFamily(family);
     const auto& palette = appearance.Palette();
     auto backgroundColor = ToColor(palette.background);

@@ -12,11 +12,12 @@ enum class CoreState { Offline, Connecting, Online, Disconnecting };
 enum class DestroyStage { None, CancelActive, ExitIdle };
 
 struct DevicePresenceChange {
-    std::string id;
+    std::string name;
     bool online;
 };
 
 struct HostTab {
+    std::string name;
     std::uint64_t token = 0;
     bool online = false;
     bool ready = false;
@@ -27,6 +28,7 @@ struct HostTab {
     std::optional<ShellTask> task;
     std::string notice;
     ShellTranscript transcript;
+    std::optional<TerminalSize> terminal;
     DestroyStage destroying = DestroyStage::None;
     std::string destroyJob;
     bool destroyed = false;
@@ -64,6 +66,7 @@ public:
     void Clear(const std::string& client);
     bool Send(const std::string& client, std::string text, std::optional<std::uint32_t> timeout);
     bool Interrupt(const std::string& client);
+    void Resize(const std::string& client, TerminalSize size);
 
 private:
     void Apply(const CoreReply& update);

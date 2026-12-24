@@ -16,6 +16,8 @@
 #include "internal/shell_dialect.h"
 #include "shell_protocol.h"
 #include "shell_session_manager.h"
+#include "shell_transport.h"
+#include "Application/ShellTranscript.h"
 
 namespace {
 
@@ -229,6 +231,216 @@ void CheckRedirectedInput() {
     }
     CloseHandle(input);
     std::cout << "PASS: redirected input interrupts, resumed lines and actual EOF\n";
+}
+
+void CheckOutputTranscript() {
+    using rpc::ui::ShellTranscript;
+    const auto verify = [](std::string input, std::string expected) {
+        ShellTranscript history;
+        for (const char ch : input) {
+            history.Append(std::string_view(&ch, 1));
+        }
+        history.FinishOutput();
+        if (history.Text() != expected) {
+            std::cerr << "Expected [" << expected << "] actual ["
+                      << history.Text() << "]\n";
+            throw std::runtime_error("transcript mismatch");
+        }
+    };
+
+    verify("10%\r20%\r\n", "20%\n");
+    verify("abcdef\x1b[1;3HX", "abXdef");
+    verify("  a   b  \r\n\r\n   \r\n", "  a   b  \n\n   \n");
+    verify("a\x1b[31m  b\x1b[0m \r\n", "a  b \n");
+    verify("abc\x1b[?1049hother\x1b[?1049l!", "abc!");
+
+    const std::string marker = BuildShellMarker("check");
+    const std::string markerCommand = BuildShellMarkerCommand(marker);
+    verify("x\r\n" + markerCommand + "\r\n" + marker + ":0:END\r\ny",
+        "x\ny");
+    verify("  body  " + marker + ":0:END\r\nnext", "  body  \nnext");
+    verify(marker + " is ordinary text\r\nnext",
+        marker + " is ordinary text\nnext");
+
+    const std::string echo = BuildShellCommandLine("echo visible", root);
+    const std::string frame =
+        echo + "\r\n  a    b  \r\n\r\n\r\n\r\n";
+    ShellCommandOutputFilter filter(echo);
+    std::string visible;
+    for (const char byte : frame) {
+        filter.Append(std::string_view(&byte, 1), visible);
+    }
+    filter.Finish(visible);
+    Check(visible == "  a    b  \r\n\r\n",
+        "command echo removed while output spacing and blank lines remain");
+
+    const std::string prompt = root.substr(0, root.size() - 1);
+    const std::string powershellPrompt = "PS C:\\Windows\\System32>";
+    ShellCommandOutputFilter interactiveFilter("interactive launch");
+    std::string interactiveVisible;
+    interactiveFilter.Append("Password: ", interactiveVisible);
+    Check(interactiveVisible == "Password: ",
+        "interactive text without a newline is never held back");
+
+    ShellCommandOutputFilter nestedFilter("powershell launch");
+    std::string nestedVisible;
+    nestedFilter.Append("\r\n\r\n" + powershellPrompt + " ", nestedVisible);
+    Check(nestedVisible == "\r\n\r\n" + powershellPrompt + " ",
+        "stream filter sends a nested prompt without waiting for a root prompt");
+    nestedFilter.Flush(nestedVisible);
+    Check(nestedVisible == "\r\n\r\n" + powershellPrompt + " ",
+        "nested prompt flushes immediately without waiting for a root prompt");
+    nestedVisible.clear();
+    nestedFilter.Append(
+        "nt authority\\system\r\n\r\n" + powershellPrompt + " ",
+        nestedVisible);
+    Check(nestedVisible ==
+            "nt authority\\system\r\n\r\n" + powershellPrompt + " ",
+        "whoami output and the following nested prompt arrive completely");
+    nestedFilter.Flush(nestedVisible);
+    Check(nestedVisible ==
+            "nt authority\\system\r\n\r\n" + powershellPrompt + " ",
+        "whoami output and the following nested prompt arrive separately");
+
+    ShellTranscript nestedHistory;
+    nestedHistory.AppendCommand("C:\\Windows\\System32>", "powershell");
+    ShellCommandOutputFilter nestedOutput("powershell launch");
+    nestedVisible.clear();
+    nestedOutput.Append("\r\n\r\n" + powershellPrompt + " ", nestedVisible);
+    nestedHistory.Append(nestedVisible);
+    Check(nestedHistory.TrailingPrompt() == powershellPrompt,
+        "complete nested prompt becomes the live editable prompt");
+    nestedHistory.AppendCommand(powershellPrompt, "whoami");
+    nestedVisible.clear();
+    nestedOutput.Append(
+        "nt authority\\system\r\n\r\n" + powershellPrompt + " ",
+        nestedVisible);
+    nestedHistory.Append(nestedVisible);
+    const auto nestedText = nestedHistory.Text();
+    Check(nestedText.find(
+              powershellPrompt + " whoami\nnt authority\\system") !=
+              std::string::npos &&
+            nestedText.find(powershellPrompt + " nt authority") ==
+              std::string::npos &&
+            nestedText.ends_with(powershellPrompt + " ") &&
+            nestedHistory.TrailingPrompt() == powershellPrompt,
+        "whoami stays on its own line and the next PowerShell prompt is complete");
+
+    const std::string probe =
+        R"(cd > "C:\Users\PAPERP~1\AppData\Local\Temp\rpcBB14.tmp" & )" +
+        BuildShellPromptCommand(root);
+    const std::string completion =
+        prompt + ">@echo _^_RPC_ASYNC_DONE_check__:%ERRORLEVEL%:END";
+    const auto wrapped = BuildShellCommandLine("echo visible", root);
+    const auto launch = PrepareShellLaunch(
+        "powershell -NoProfile",
+        ShellKind::Cmd,
+        "__RPC_SHELL_1_2_CHILD_1__>");
+    Check(launch.has_value(), "nested shell trace fixture");
+    const auto nested = BuildShellCommandLine(launch->command, root);
+    for (const auto& trace : {probe, completion, prompt + ">" + probe,
+             "prompt $_" + prompt + "$G", wrapped, nested}) {
+        ShellTranscript narrow(12, 3);
+        narrow.Append("  first  \r\n\r\n");
+        for (const char ch : trace) {
+            narrow.Append(std::string_view(&ch, 1));
+            Check(narrow.Text() == "  first  \n\n",
+                "internal echo visible during narrow redraw");
+        }
+        narrow.Append("\r\n   \r\n  last  ");
+        narrow.FinishOutput();
+        Check(narrow.Text() == "  first  \n\n   \n  last  ",
+            "internal echo preserves nearby whitespace");
+    }
+
+    verify("cd > \"report.txt\" & echo result\r\nnext",
+        "cd > \"report.txt\" & echo result\nnext");
+    verify("cd > \"report.txt\" & prompt $P$G\r\nnext",
+        "cd > \"report.txt\" & prompt $P$G\nnext");
+    verify(std::string(120, 'A') + "\r\nB",
+        std::string(120, 'A') + "\nB");
+
+    ShellTranscript history;
+    history.Append("p\r\n_\r\n\"\r\nvisible");
+    Check(history.Text() == "p\n_\n\"\nvisible",
+        "ordinary rows visible before completion");
+    history.Clear();
+    history.Append("value  \r\n  __RPC_ASYNC_");
+    Check(history.Text() == "value  \n", "incomplete private marker");
+    history.Append("DONE__:0:END\r\n  after");
+    Check(history.Text() == "value  \n  after",
+        "marker between indented rows");
+
+    ShellTranscript promptHistory;
+    promptHistory.Append(powershellPrompt + " ");
+    Check(promptHistory.TrailingPrompt() == powershellPrompt,
+        "PowerShell prompt ignores its trailing space");
+    promptHistory.AppendCommand(powershellPrompt, "cmd");
+    Check(promptHistory.Text() == powershellPrompt + " cmd\n",
+        "nested command uses the recognized PowerShell prompt");
+
+    ShellTranscript nestedPrompt;
+    nestedPrompt.Append(
+        "__RPC_SHELL_5152_3c6ef18467421465_CHILD_1__>\r\n" +
+        powershellPrompt + " ");
+    Check(nestedPrompt.Text() == powershellPrompt + " " &&
+            nestedPrompt.TrailingPrompt() == powershellPrompt,
+        "nested prompt is rendered once without the private token");
+
+    ShellTranscript resized;
+    const std::string body =
+        std::string(2048, 'a') + "  \r\n  第 42 行    B  \r\n";
+    resized.Append(body);
+    const auto original = resized.Text();
+    for (const auto size : {TerminalSize{91, 23}, TerminalSize{38, 7},
+             TerminalSize{143, 52}, TerminalSize{80, 25}}) {
+        resized.Resize(size);
+        Check(resized.Text() == original,
+            "resize preserves text, table spacing and trailing spaces");
+    }
+    resized.Append("\x1b[");
+    resized.Resize({20, 8});
+    resized.Append("3G\xe4");
+    resized.Resize({25, 10});
+    resized.Append("\xb8\xad");
+    Check(resized.Text() == original + "  中",
+        "resize during partial CSI and UTF-8");
+
+    rpc::ui::TerminalScreen screen(5, 2);
+    screen.Write("1234567890abc");
+    Check(screen.Text() == "1234567890abc",
+        "automatic wrapping with scrollback");
+    std::cout << "PASS: transcript cleanup, formatting preservation and live resize\n";
+}
+
+void CheckShellTransport() {
+    namespace transport = rpc::shell_transport;
+    const std::string command = "echo  resize:1  __RPC_SHELL_FAKE>  \r\n";
+    auto encoded = transport::Input(command);
+    transport::Frame frame;
+    std::string pending;
+    for (std::size_t index = 0; index + 1 < encoded.size(); ++index) {
+        pending += encoded[index];
+        Check(transport::Take(pending, frame) == transport::TakeResult::NeedMore,
+            "incomplete transport frame");
+    }
+    pending += encoded.back();
+    Check(transport::Take(pending, frame) == transport::TakeResult::Frame &&
+            frame.kind == transport::FrameKind::Input &&
+            frame.payload == command && pending.empty(),
+        "transport preserves arbitrary command text");
+
+    auto resize = transport::Resize({143, 52});
+    Check(transport::Take(resize, frame) == transport::TakeResult::Frame,
+        "complete resize frame");
+    const auto size = transport::DecodeResize(frame);
+    Check(size == TerminalSize{143, 52}, "resize frame dimensions");
+    auto interrupt = transport::Interrupt();
+    Check(transport::Take(interrupt, frame) == transport::TakeResult::Frame &&
+            frame.kind == transport::FrameKind::Interrupt &&
+            frame.payload.empty(),
+        "interrupt frame");
+    std::cout << "PASS: framed shell input, interrupt and resize transport\n";
 }
 
 // Real, current-user ConPTY adapter. No RPC, impersonation, resolver or missing
@@ -507,6 +719,8 @@ int main(int argc, char** argv) {
         CheckCompletionFraming();
         CheckSequencedInput();
         CheckRedirectedInput();
+        CheckOutputTranscript();
+        CheckShellTransport();
         CheckNativeShells();
         CheckNativeInput();
         return 0;

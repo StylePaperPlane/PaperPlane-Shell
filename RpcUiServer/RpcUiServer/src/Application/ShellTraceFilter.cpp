@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <regex>
 
 namespace rpc::ui {
 namespace {
@@ -224,6 +225,103 @@ void ShellTraceFilter::Finish(std::string& output) {
 void ShellTraceFilter::FlushLayout(std::string& output) {
     output.append(layoutBreaks_, '\n');
     layoutBreaks_ = 0;
+}
+
+std::string ShellTraceFilter::VisibleText(std::string_view screen, bool finished) {
+    constexpr std::string_view redirect = "cd > \"";
+    constexpr std::string_view setPrompt = "prompt $___RPC_SHELL_";
+    static const std::regex promptPrefix(R"(^__RPC_SHELL_[\w-]{1,128}>[ \t]*(?=\S))");
+    static const std::regex fragment(
+        R"((?:@echo _\^_RPC_ASYNC_DONE_[\w-]{0,128}(?::[%A-Z:]{0,16})?|__RPC_ASYNC_DONE_[\w-]{0,128}(?::-?\d{0,10}(?::(?:E(?:ND?)?)?)?)?|__RPC_SHELL_[\w-]{0,128}|prompt \$___RPC_SHELL_[\w-]{0,128}\$?|prompt \$P\$G & .{0,512}))");
+    static const std::regex internal(
+        R"((?:@echo _\^_RPC_ASYNC_DONE_[\w-]{0,128}__?:%ERRORLEVEL%:END|__RPC_ASYNC_DONE_[\w-]{0,128}__?:-?\d{1,10}:END|(?:prompt \$P\$G & .{0,512} & )?prompt \$___RPC_SHELL_[\w-]{1,128}\$G|__RPC_SHELL_[\w-]{1,128}>)[ \t]*)");
+    const auto possible = [&](std::string_view text) {
+        if (text.empty()) return false;
+        for (const auto prefix : kPrefixes) {
+            if (prefix.starts_with(text)) return true;
+            if (text.starts_with(prefix) || text.starts_with(redirect)) {
+                return text.size() <= 4096;
+            }
+        }
+        return false;
+    };
+
+    std::string result;
+    result.reserve(screen.size());
+    while (!screen.empty()) {
+        const auto end = screen.find('\n');
+        auto length = end == screen.npos ? screen.size() : end + 1;
+        const auto line = screen.substr(0, end);
+        auto start = line.find_first_not_of(" \t");
+        if (start != line.npos && !possible(line.substr(start))) {
+            start = line.find("__RPC_", start);
+        }
+        if (start != line.npos && possible(line.substr(start))) {
+            const auto body = line.substr(0, start).find_first_not_of(" \t") == line.npos
+                ? std::string_view{}
+                : line.substr(0, start);
+            std::string joined(line.substr(start));
+            auto consumed = length;
+            while (possible(joined)) {
+                std::smatch prompt;
+                if (joined.starts_with("__RPC_SHELL_") &&
+                    std::regex_search(joined, prompt, promptPrefix)) {
+                    joined.erase(0, prompt.length());
+                    if (!possible(joined)) break;
+                }
+                bool probeFragment = false;
+                if (joined.starts_with(redirect)) {
+                    constexpr std::string_view suffix = "\" & prompt $___RPC_SHELL_";
+                    const auto quote = joined.find('"', redirect.size());
+                    const auto tail = quote == joined.npos
+                        ? std::string_view{}
+                        : std::string_view(joined).substr(quote);
+                    if (tail.starts_with(suffix)) {
+                        joined.erase(0, quote + suffix.size() - setPrompt.size());
+                    } else {
+                        probeFragment = suffix.starts_with(tail);
+                    }
+                }
+                const auto trace = IdentifyWrappedTrace(joined);
+                if (trace == Trace::Complete ||
+                    (!finished && (trace == Trace::Partial || trace == Trace::Candidate)) ||
+                    std::regex_match(joined, internal)) {
+                    result.append(body);
+                    if (!body.empty() && screen[consumed - 1] == '\n') result += '\n';
+                    screen.remove_prefix(consumed);
+                    length = 0;
+                    break;
+                }
+                const bool partial = std::any_of(
+                    kPrefixes.begin(),
+                    kPrefixes.end(),
+                    [&](auto prefix) { return prefix.starts_with(joined); });
+                if (!partial && !probeFragment &&
+                    !std::regex_match(joined, fragment)) {
+                    break;
+                }
+                if (consumed == screen.size()) {
+                    if (!finished || joined.starts_with("__RPC_ASYNC_DONE_") ||
+                        joined.starts_with("@echo _^_RPC_ASYNC_DONE_")) {
+                        result.append(body);
+                        return result;
+                    }
+                    break;
+                }
+                const auto rest = screen.substr(consumed);
+                const auto next = rest.find('\n');
+                const auto part = rest.substr(0, next);
+                if (part.empty() || joined.size() + part.size() > 8192) break;
+                joined.append(part);
+                consumed += part.size() + (next != rest.npos);
+            }
+        }
+        if (length) {
+            result.append(screen.substr(0, length));
+            screen.remove_prefix(length);
+        }
+    }
+    return result;
 }
 
 }

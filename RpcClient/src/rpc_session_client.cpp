@@ -68,31 +68,13 @@ RpcReply Call(RPC_BINDING_HANDLE binding, const std::string& json) {
     return {status, std::nullopt};
 }
 
-std::string BuildClientId() {
-    const auto getComputerNameA =
-        rpc::api::Resolve<decltype(&GetComputerNameA)>(
-            rpc::api::H_GetComputerNameA);
-    const auto getCurrentProcessId =
-        rpc::api::Resolve<decltype(&GetCurrentProcessId)>(
-            rpc::api::H_GetCurrentProcessId);
-    if (getComputerNameA == nullptr || getCurrentProcessId == nullptr) {
-        return {};
-    }
-
-    char computerName[MAX_COMPUTERNAME_LENGTH + 1] = {};
-    DWORD size = sizeof(computerName);
-    getComputerNameA(computerName, &size);
-    return std::string(computerName) + "_" +
-        std::to_string(getCurrentProcessId());
-}
-
 }  // namespace
 
 RpcSessionClient::RpcSessionClient(
     const RpcClientConfig& config,
     AsyncCommandExecutor& executor)
-    : commandTask_(executor),
-      clientId_(BuildClientId()),
+    : executor_(executor), commandTask_(executor),
+      identity_(LoadClientIdentity()),
       config_(config) {
     const auto rpcStringBindingComposeW =
         rpc::api::Resolve<decltype(&RpcStringBindingComposeW)>(
@@ -167,8 +149,9 @@ bool RpcSessionClient::Authenticate() {
     const auto reply = Call(
         binding_,
         async_command_protocol::EncodeAuthenticationRequest(
-            clientId_,
-            rpcconfig::AuthToken()));
+            identity_.fingerprint,
+            rpcconfig::AuthToken(),
+            identity_.hostName));
     const bool authenticated =
         reply.json &&
         async_command_protocol::DecodeResponseStatus(*reply.json) ==
@@ -191,7 +174,7 @@ HeartbeatResult RpcSessionClient::Heartbeat() {
     const auto reply = Call(
         binding_,
         async_command_protocol::EncodeHeartbeatRequest(
-            clientId_,
+            identity_.fingerprint,
             commandTask_.PendingEvent(),
             commandTask_.ShellDirectory()));
     if (!reply.json) {
@@ -213,6 +196,9 @@ HeartbeatResult RpcSessionClient::Heartbeat() {
 
     if (response->acknowledgment) {
         commandTask_.Acknowledge(*response->acknowledgment);
+    }
+    if (response->terminal && !executor_.ResizeTerminal(*response->terminal)) {
+        return HeartbeatResult::Retry;
     }
     if (response->offer) {
         commandTask_.Offer(*response->offer);

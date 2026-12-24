@@ -9,10 +9,10 @@
 
 namespace server_ipc::wire {
 
-inline constexpr std::uint32_t kVersion = 3;
+inline constexpr std::uint32_t kVersion = 4;
 inline constexpr std::uint32_t kMaxFrame = 1024 * 1024;
 enum class Kind : std::uint32_t {
-    Hello = 1, Clients, TaskStatus, Submit, Cancel, Input,
+    Hello = 1, Clients, TaskStatus, Submit, Cancel, Input, ResizeTerminal,
     Connected = 0x100, Disconnected, ClientUpdated, CommandEvent,
 };
 inline constexpr std::uint32_t kResponse = 0x80000000;
@@ -89,6 +89,8 @@ inline void Encode(Writer& out, const ServerClientSnapshot& value) {
     out.U64(value.shellDirectory.generation);
     out.String(value.shellDirectory.workingDirectory);
     out.U64(value.onlineSinceUnixSeconds);
+    out.String(value.hostName);
+    out.String(value.ipAddress);
 }
 inline ServerClientSnapshot Client(Reader& in) {
     ServerClientSnapshot value;
@@ -100,6 +102,8 @@ inline ServerClientSnapshot Client(Reader& in) {
     value.shellDirectory.generation = in.U64();
     value.shellDirectory.workingDirectory = in.String();
     value.onlineSinceUnixSeconds = in.U64();
+    value.hostName = in.String();
+    value.ipAddress = in.String();
     return value;
 }
 inline void Encode(Writer& out, const ServerTaskSnapshot& value) {

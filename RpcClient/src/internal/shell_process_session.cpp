@@ -24,8 +24,16 @@ ShellProcessSession::~ShellProcessSession() {
 
 bool ShellProcessSession::Start() {
     Stop();
-    if (!process_->Start()) {
-        return false;
+    {
+        const std::lock_guard lock(sizeMutex_);
+        if (!process_->Start()) {
+            return false;
+        }
+        if (!process_->Resize(requested_)) {
+            process_->Stop();
+            return false;
+        }
+        applied_ = requested_;
     }
 
     const auto getCurrentProcessId =
@@ -37,7 +45,10 @@ bool ShellProcessSession::Start() {
     }
 
     promptToken_ = CreateShellPromptToken(getCurrentProcessId());
-    if (!WriteLine(BuildShellPromptCommand(promptToken_)) ||
+    const std::string initialize =
+        R"("%SystemRoot%\System32\chcp.com" 65001>nul & )" +
+        BuildShellPromptCommand(promptToken_);
+    if (!WriteLine(initialize) ||
         !WaitForReady()) {
         Stop();
         return false;
@@ -45,7 +56,22 @@ bool ShellProcessSession::Start() {
     return true;
 }
 
+bool ShellProcessSession::Resize(TerminalSize size) {
+    const std::lock_guard lock(sizeMutex_);
+    requested_ = size;
+    if (!applied_ || applied_ == size) {
+        return true;
+    }
+    if (!process_->Resize(size)) {
+        return false;
+    }
+    applied_ = size;
+    return true;
+}
+
 void ShellProcessSession::Stop() {
+    const std::lock_guard lock(sizeMutex_);
+    applied_.reset();
     process_->Stop();
     promptToken_.clear();
     pendingRead_.clear();

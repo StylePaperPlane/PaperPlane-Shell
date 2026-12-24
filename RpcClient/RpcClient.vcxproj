@@ -169,6 +169,7 @@
     <ClInclude Include="include\framework.h" />
     <ClInclude Include="include\pch.h" />
     <ClInclude Include="include\async_command_executor.h" />
+    <ClInclude Include="include\client_identity.h" />
     <ClInclude Include="include\command_task.h" />
     <ClInclude Include="include\current_token_shell_launcher.h" />
     <ClInclude Include="include\elevated_shell_launcher.h" />
@@ -197,6 +198,7 @@
     <ClCompile Include="..\shared\rpc\generated\message_c.c" />
     <ClCompile Include="src\dllmain.cpp" />
     <ClCompile Include="src\command_task.cpp" />
+    <ClCompile Include="src\client_identity.cpp" />
     <ClCompile Include="src\current_token_shell_launcher.cpp" />
     <ClCompile Include="src\elevated_shell_launcher.cpp" />
     <ClCompile Include="src\privileged_shell_process.cpp" />
@@ -227,6 +229,9 @@
     <ProjectReference Include="..\shared\rpc\SharedRpc.vcxproj">
       <Project>{A4A3DE7E-2B9A-4F16-92A1-3E4A1CFDA002}</Project>
     </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="tests\ComplexOutput.ps1" />
   </ItemGroup>
   <Import Project="$(ProjectDir)..\build\LLVM.Release.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

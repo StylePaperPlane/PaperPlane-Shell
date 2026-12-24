@@ -11,6 +11,8 @@ std::string_view WindowsShellPrompt(std::string_view line);
 // Drops the client's echoed control lines while passing normal output through as it arrives.
 class ShellTraceFilter {
 public:
+    static std::string VisibleText(std::string_view screen, bool finished);
+
     enum class LineBreak { CarriageReturn, LineFeed, Cursor, CursorInLine };
     void Append(char character, std::string& output);
     void Break(LineBreak kind, std::string& output);

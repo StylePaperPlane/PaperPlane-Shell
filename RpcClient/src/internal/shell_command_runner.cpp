@@ -64,6 +64,7 @@ AsyncCommandCompletion ShellCommandRunner::Run(
     const ULONGLONG timeoutMs =
         1000ULL * invocation.timeoutSeconds.value_or(0);
     ShellStreamDecoder decoder;
+    ShellCommandOutputFilter outputFilter(initialInput.text);
     std::string raw;
     bool eof = false;
     bool markerSent = false;
@@ -100,13 +101,21 @@ AsyncCommandCompletion ShellCommandRunner::Run(
         if (!markerSent && !eof) {
             const auto output = sessions.Consume(raw);
             if (output.readyDepth) report();
-            if (!decoder.Append(output.text, onOutput)) {
+            std::string visible;
+            outputFilter.Append(output.text, visible);
+            if (output.readyDepth && *output.readyDepth != 0) {
+                outputFilter.Flush(visible);
+            }
+            if (!decoder.Append(visible, onOutput)) {
                 shell_.Stop();
                 return {"invalid_output", std::nullopt,
                     ERROR_NO_UNICODE_TRANSLATION};
             }
             if (output.readyDepth == 0) {
-                if (!decoder.Complete(onOutput)) {
+                visible.clear();
+                outputFilter.Finish(visible);
+                if (!decoder.Append(visible, onOutput) ||
+                    !decoder.Complete(onOutput)) {
                     shell_.Stop();
                     return {
                         "invalid_output",
@@ -147,18 +156,6 @@ AsyncCommandCompletion ShellCommandRunner::Run(
             const auto completion =
                 ParseShellCompletionLine(raw, marker);
             if (completion) {
-                if (!decoder.Append(
-                        std::string_view(raw).substr(
-                            0,
-                            completion->markerPosition),
-                        onOutput) ||
-                    !decoder.Complete(onOutput)) {
-                    shell_.Stop();
-                    return {
-                        "invalid_output",
-                        std::nullopt,
-                        ERROR_NO_UNICODE_TRANSLATION};
-                }
                 shell_.AppendPendingRead(raw.substr(completion->consumed));
                 if (!shell_.WaitForReady()) {
                     shell_.Stop();
@@ -175,16 +172,13 @@ AsyncCommandCompletion ShellCommandRunner::Run(
         }
 
         if (eof) {
+            std::string visible;
             if (!raw.empty()) {
-                if (!decoder.Append(raw, onOutput) ||
-                    !decoder.Complete(onOutput)) {
-                    shell_.Stop();
-                    return {
-                        "invalid_output",
-                        std::nullopt,
-                        ERROR_NO_UNICODE_TRANSLATION};
-                }
-            } else if (!decoder.Complete(onOutput)) {
+                outputFilter.Append(raw, visible);
+            }
+            outputFilter.Finish(visible);
+            if (!decoder.Append(visible, onOutput) ||
+                !decoder.Complete(onOutput)) {
                 shell_.Stop();
                 return {
                     "invalid_output",

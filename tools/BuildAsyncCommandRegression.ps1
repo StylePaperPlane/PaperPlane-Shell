@@ -23,8 +23,8 @@ if (-not $installation) {
 }
 
 $vcvars = Join-Path $installation "VC/Auxiliary/Build/vcvars64.bat"
-$scratch = Join-Path ([System.IO.Path]::GetTempPath()) (
-    "RpcAsyncCommand-" + [Guid]::NewGuid().ToString("N"))
+$scratch = Join-Path $repo (
+    "artifacts\test\RpcAsyncCommand-" + [Guid]::NewGuid().ToString("N"))
 $null = [System.IO.Directory]::CreateDirectory($scratch)
 $runner = Join-Path $scratch "run.cmd"
 $previousRepo = $env:RPC_ASYNC_TEST_REPO
@@ -53,6 +53,7 @@ cl /nologo /std:c++20 /EHsc /utf-8 /MT ^
     "%repo%\RpcClient\src\shell_protocol.cpp" ^
     "%repo%\RpcClient\src\shell_stream_decoder.cpp" ^
     "%repo%\RpcServerCore\core\src\command_registry.cpp" ^
+    "%repo%\RpcServerCore\core\src\client_directory.cpp" ^
     "%repo%\RpcConsoleServer\src\console_command.cpp" ^
     "%repo%\RpcConsoleServer\src\console_renderer.cpp" ^
     "%repo%\shared\rpc\src\async_command_protocol.cpp" ^

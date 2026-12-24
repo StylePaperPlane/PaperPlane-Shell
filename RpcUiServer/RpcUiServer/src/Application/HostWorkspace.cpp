@@ -83,6 +83,7 @@ bool HostWorkspace::Open(const std::string& client) {
     const auto* host = FindClient(client);
     if (!host || !host->authenticated || !host->asyncCommandsReady) return false;
     auto& tab = tabs_[client];
+    tab.name = host->DisplayName();
     tab.token = ++nextTab_;
     tab.sessionIndex = host->sessionIndex;
     tab.path = host->shellDirectory.workingDirectory;
@@ -157,6 +158,11 @@ bool HostWorkspace::Send(const std::string& client, std::string text,
     }
     if (!active) {
         tab->transcript.AppendCommand(tab->Prompt(), text);
+    } else {
+        const std::string prompt(tab->transcript.TrailingPrompt());
+        if (!prompt.empty()) {
+            tab->transcript.AppendCommand(prompt, text);
+        }
     }
     tab->pending = true;
     tab->notice.clear();
@@ -171,6 +177,17 @@ bool HostWorkspace::Interrupt(const std::string& client) {
     return tab && tab->Active() && Send(client, std::string(kAsyncCommandInterruptInput), {});
 }
 
+void HostWorkspace::Resize(const std::string& client, TerminalSize size) {
+    auto* tab = FindTab(client);
+    if (!tab || tab->destroyed || tab->terminal == size) return;
+    tab->terminal = size;
+    tab->transcript.Resize(size);
+    if (tab->online && tab->ready) {
+        connection_->Post(
+            {CoreAction::Resize, client, {}, {}, {}, tab->token, 0, size});
+    }
+}
+
 void HostWorkspace::Apply(const CoreReply& update) {
     if (update.client.empty()) {
         if (update.action == CoreAction::Connect && !update.ok) state_ = CoreState::Offline;
@@ -180,6 +197,10 @@ void HostWorkspace::Apply(const CoreReply& update) {
     }
     auto* tab = FindTab(update.client);
     if (!tab || tab->token != update.tab || !tab->online || tab->destroyed) return;
+    if (update.action == CoreAction::Resize) {
+        if (!update.ok) tab->notice = update.error;
+        return;
+    }
     if (update.action == CoreAction::Inspect) tab->checking = false;
     else if (tab->destroying != DestroyStage::None) {
         const bool cancelling = tab->destroying == DestroyStage::CancelActive;
@@ -234,7 +255,7 @@ void HostWorkspace::Apply(const ClientUpdate& update) {
         *entry = client;
     }
     const bool online = !update.removed && client.authenticated;
-    if (online != wasOnline) deviceChanges_.push_back({client.id, online});
+    if (online != wasOnline) deviceChanges_.push_back({client.DisplayName(), online});
     std::ranges::sort(clients_, {}, &ServerClientSnapshot::sessionIndex);
     ++clientsRevision_;
     SyncTabs();
@@ -248,6 +269,7 @@ void HostWorkspace::SyncTabs() {
         tab.online = client && client->authenticated;
         tab.ready = client && client->asyncCommandsReady;
         if (client) {
+            tab.name = client->DisplayName();
             tab.sessionIndex = client->sessionIndex;
             tab.path = client->shellDirectory.workingDirectory;
         }
@@ -261,7 +283,13 @@ void HostWorkspace::SyncTabs() {
             tab.task.reset();
             tab.token = ++nextTab_;
         }
-        if ((!wasAvailable || changedSession) && tab.online && tab.ready) Inspect(id, tab);
+        if ((!wasAvailable || changedSession) && tab.online && tab.ready) {
+            if (tab.terminal) {
+                connection_->Post(
+                    {CoreAction::Resize, id, {}, {}, {}, tab.token, 0, *tab.terminal});
+            }
+            Inspect(id, tab);
+        }
     }
 }
 

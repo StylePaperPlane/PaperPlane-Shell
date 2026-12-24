@@ -12,6 +12,10 @@ struct ServerClientSnapshot {
     bool asyncCommandsReady = false;
     AsyncShellDirectory shellDirectory;
     std::uint64_t onlineSinceUnixSeconds = 0;
+    std::string hostName;
+    std::string ipAddress;
+
+    const std::string& DisplayName() const { return hostName.empty() ? id : hostName; }
 };
 
 class ServerEventSink {

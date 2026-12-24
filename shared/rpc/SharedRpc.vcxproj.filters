@@ -53,6 +53,12 @@
     <ClInclude Include="include\async_command_types.h">
       <Filter>Header Files\Protocol</Filter>
     </ClInclude>
+    <ClInclude Include="include\shell_transport.h">
+      <Filter>Header Files\Protocol</Filter>
+    </ClInclude>
+    <ClInclude Include="include\terminal_size.h">
+      <Filter>Header Files\Protocol</Filter>
+    </ClInclude>
     <ClInclude Include="include\message.h">
       <Filter>Header Files\MIDL</Filter>
     </ClInclude>

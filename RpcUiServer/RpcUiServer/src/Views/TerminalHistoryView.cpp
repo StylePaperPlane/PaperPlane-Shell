@@ -37,13 +37,14 @@ bool TerminalHistoryView::HasSelection() const { return !surface_.SelectedText()
 
 bool TerminalHistoryView::Render(std::string_view text, std::uint64_t firstByte) {
     text = CompleteUtf8Prefix(text);
-    if (firstByte == firstByte_ && text.size() == byteCount_) return false;
+    const bool extends = firstByte == firstByte_ && text.starts_with(rendered_);
+    if (extends && text.size() == byteCount_) return false;
 
     const bool selected = HasSelection();
     const auto selectionStart = selected ? surface_.SelectionStart() : nullptr;
     const auto selectionEnd = selected ? surface_.SelectionEnd() : nullptr;
 
-    const bool reset = firstByte != firstByte_ || text.size() < byteCount_;
+    const bool reset = !extends;
     if (reset) {
         output_.Inlines().Clear();
         byteCount_ = 0;
@@ -75,6 +76,7 @@ bool TerminalHistoryView::Render(std::string_view text, std::uint64_t firstByte)
 
     if (selected && !reset && !HasSelection()) surface_.Select(selectionStart, selectionEnd);
     firstByte_ = firstByte;
+    rendered_.assign(text);
     byteCount_ = text.size();
     surface_.Visibility(text.empty() ? Visibility::Collapsed : Visibility::Visible);
     return true;

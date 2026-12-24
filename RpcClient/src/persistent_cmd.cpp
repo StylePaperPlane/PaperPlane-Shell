@@ -55,6 +55,10 @@ bool PersistentCmd::Init() {
     return true;
 }
 
+bool PersistentCmd::ResizeTerminal(TerminalSize size) {
+    return shell_->Resize(size);
+}
+
 AsyncShellDirectory PersistentCmd::ShellDirectory() const {
     const std::lock_guard lock(directoryMutex_);
     return shellDirectory_;

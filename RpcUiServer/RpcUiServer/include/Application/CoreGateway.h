@@ -8,10 +8,11 @@
 
 #include "Application/ShellTask.h"
 #include "server_event_sink.h"
+#include "terminal_size.h"
 
 namespace rpc::ui {
 
-enum class CoreAction { Connect, Disconnect, StopCore, List, Inspect, Submit, Input, Cancel };
+enum class CoreAction { Connect, Disconnect, StopCore, List, Inspect, Submit, Input, Cancel, Resize };
 
 struct CoreRequest {
     CoreAction action;
@@ -21,6 +22,7 @@ struct CoreRequest {
     std::optional<std::uint32_t> timeout;
     std::uint64_t tab = 0;
     std::uint16_t corePort = 0;
+    TerminalSize terminal{};
 };
 
 struct CoreReply {

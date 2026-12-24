@@ -6,6 +6,7 @@
 #include "api_resolver.h"
 #include "diag_log.h"
 #include "obfuscated_string.h"
+#include "shell_transport.h"
 #include "shell_process_launcher.h"
 
 namespace {
@@ -151,7 +152,7 @@ bool PrivilegedShellProcess::Start() {
         lastError_ = launch.win32Error;
         DEBUG_OUTPUT(
             "[AGENT] CreateProcess failed with error code: ",
-            lastError_,
+            lastError_.load(),
             '\n');
         Reset();
         return false;
@@ -198,7 +199,7 @@ bool PrivilegedShellProcess::ExitCode(DWORD& exitCode) const {
         getExitCodeProcess(processInfo_.hProcess, &exitCode) != FALSE;
 }
 
-bool PrivilegedShellProcess::WriteLine(std::string_view text) {
+bool PrivilegedShellProcess::WriteFrame(std::string_view frame) {
     const auto writeFile =
         rpc::api::Resolve<decltype(&WriteFile)>(rpc::api::H_WriteFile);
     const auto getLastError =
@@ -215,15 +216,13 @@ bool PrivilegedShellProcess::WriteLine(std::string_view text) {
         return false;
     }
 
-    std::string line(text);
-    line += "\r\n";
     std::size_t offset = 0;
-    while (offset < line.size()) {
+    while (offset < frame.size()) {
         DWORD written = 0;
-        const DWORD remaining = static_cast<DWORD>(line.size() - offset);
+        const DWORD remaining = static_cast<DWORD>(frame.size() - offset);
         if (!writeFile(
                 stdinWrite_,
-                line.data() + offset,
+                frame.data() + offset,
                 remaining,
                 &written,
                 nullptr) ||
@@ -238,38 +237,18 @@ bool PrivilegedShellProcess::WriteLine(std::string_view text) {
     return true;
 }
 
+bool PrivilegedShellProcess::WriteLine(std::string_view text) {
+    std::string input(text);
+    input += "\r\n";
+    return WriteFrame(rpc::shell_transport::Input(input));
+}
+
+bool PrivilegedShellProcess::Resize(TerminalSize size) {
+    return WriteFrame(rpc::shell_transport::Resize(size));
+}
+
 bool PrivilegedShellProcess::Interrupt() {
-    const auto writeFile =
-        rpc::api::Resolve<decltype(&WriteFile)>(rpc::api::H_WriteFile);
-    const auto getLastError =
-        rpc::api::Resolve<decltype(&GetLastError)>(rpc::api::H_GetLastError);
-    if (writeFile == nullptr || getLastError == nullptr) {
-        lastError_ = ERROR_PROC_NOT_FOUND;
-        return false;
-    }
-
-    AcquireSRWLockExclusive(&stdinLock_);
-    if (stdinWrite_ == NULL) {
-        ReleaseSRWLockExclusive(&stdinLock_);
-        lastError_ = ERROR_BROKEN_PIPE;
-        return false;
-    }
-
-    constexpr char kInterrupt = 0x03;
-    DWORD written = 0;
-    if (!writeFile(
-            stdinWrite_,
-            &kInterrupt,
-            1,
-            &written,
-            nullptr) ||
-        written != 1) {
-        lastError_ = CurrentLastError(getLastError);
-        ReleaseSRWLockExclusive(&stdinLock_);
-        return false;
-    }
-    ReleaseSRWLockExclusive(&stdinLock_);
-    return true;
+    return WriteFrame(rpc::shell_transport::Interrupt());
 }
 
 ShellReadResult PrivilegedShellProcess::Read(
@@ -330,7 +309,7 @@ ShellReadResult PrivilegedShellProcess::Read(
 }
 
 DWORD PrivilegedShellProcess::LastErrorValue() const {
-    return lastError_;
+    return lastError_.load();
 }
 
 void PrivilegedShellProcess::Stop() {

@@ -5,7 +5,7 @@ $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
 $vswhere = Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft Visual Studio/Installer/vswhere.exe'
 $installation = & $vswhere -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
 if (-not $installation) { throw 'An x64 MSVC toolchain is required.' }
-$scratch = Join-Path ([IO.Path]::GetTempPath()) ('RpcShellSession-' + [Guid]::NewGuid().ToString('N'))
+$scratch = Join-Path $repo ('artifacts\test\RpcShellSession-' + [Guid]::NewGuid().ToString('N'))
 $null = [IO.Directory]::CreateDirectory($scratch)
 $runner = Join-Path $scratch 'build.cmd'
 $savedRepo = $env:RPC_SHELL_TEST_REPO
@@ -21,9 +21,13 @@ set "repo=%RPC_SHELL_TEST_REPO%"
 cl /nologo /std:c++20 /EHsc /W4 /WX /utf-8 /MT /D_WIN32_WINNT=0x0A00 ^
     /I"%repo%\RpcClient\include" ^
     /I"%repo%\RpcConsoleServer\include" ^
+    /I"%repo%\RpcUiServer\RpcUiServer\include" ^
     /I"%repo%\shared\rpc\include" ^
     /I"%repo%\RpcServerCore\core\include" ^
     "%repo%\RpcClient\tests\shell_session_regression.cpp" ^
+    "%repo%\RpcUiServer\RpcUiServer\src\Application\ShellTranscript.cpp" ^
+    "%repo%\RpcUiServer\RpcUiServer\src\Application\ShellTraceFilter.cpp" ^
+    "%repo%\RpcUiServer\RpcUiServer\src\Application\TerminalScreen.cpp" ^
     "%repo%\RpcClient\src\shell_session_manager.cpp" ^
     "%repo%\RpcClient\src\internal\shell_dialect.cpp" ^
     "%repo%\RpcClient\src\shell_protocol.cpp" ^

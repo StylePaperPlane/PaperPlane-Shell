@@ -16,6 +16,7 @@ struct ShellActions {
     std::function<void()> interrupt;
     std::function<void()> clear;
     std::function<void()> destroy;
+    std::function<void(TerminalSize)> resize;
 };
 
 class ShellView {

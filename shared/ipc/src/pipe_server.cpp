@@ -137,6 +137,13 @@ struct PipeServer::Impl {
             out.String(result.taskId);
             break;
         }
+        case wire::Kind::ResizeTerminal: {
+            const auto client = in.String();
+            const auto size = TerminalSize::Decode(in.U32());
+            in.End();
+            out.Bool(size && control.ResizeTerminal(client, *size));
+            break;
+        }
         case wire::Kind::Cancel: {
             const auto client = in.String(); 
             in.End();

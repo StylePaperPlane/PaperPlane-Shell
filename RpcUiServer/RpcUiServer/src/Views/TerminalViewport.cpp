@@ -24,11 +24,17 @@ TerminalViewport::TerminalViewport(ScrollViewer scroll, FrameworkElement inputLi
     loaded_ = scroll_.Loaded(auto_revoke, [this](auto const&, auto const&) { UpdateReserve(); });
     resized_ = scroll_.SizeChanged(auto_revoke, [this](auto const&, auto const&) { UpdateReserve(); });
     inputResized_ = inputLine_.SizeChanged(auto_revoke, [this](auto const&, auto const&) { UpdateReserve(); });
+    contentResized_ = scroll_.Content().as<FrameworkElement>().SizeChanged(auto_revoke,
+        [this](auto const&, auto const&) { ContentChanged(); });
     scrolled_ = scroll_.ViewChanged(auto_revoke, [this](auto const&, ScrollViewerViewChangedEventArgs const& args) {
-        if (!args.IsIntermediate() && !revealPending_ && scroll_.IsLoaded() &&
-            std::abs(scroll_.ViewportHeight() - scroll_.ActualHeight()) < kLayoutTolerance) {
-            following_ = InputBottom() <= scroll_.ViewportHeight() + kLayoutTolerance;
+        if (!scroll_.IsLoaded() || args.IsIntermediate()) return;
+        const auto offset = scroll_.VerticalOffset();
+        if (InputBottom() <=
+            scroll_.ViewportHeight() + kInputInset + kLayoutTolerance) {
+            following_ = true;
         }
+        else if (!revealPending_ && offset < lastOffset_ - kLayoutTolerance) following_ = false;
+        lastOffset_ = offset;
     });
 }
 
@@ -40,7 +46,8 @@ void TerminalViewport::UpdateReserve() {
 }
 
 double TerminalViewport::InputBottom() const {
-    return inputLine_.TransformToVisual(scroll_).TransformPoint({0, 0}).Y + inputLine_.ActualHeight();
+    return inputLine_.TransformToVisual(scroll_).TransformPoint({0, 0}).Y +
+        inputLine_.ActualHeight();
 }
 
 void TerminalViewport::ContentChanged() {
@@ -49,12 +56,15 @@ void TerminalViewport::ContentChanged() {
     layoutUpdated_ = scroll_.LayoutUpdated(auto_revoke, [this](auto const&, auto const&) {
         layoutUpdated_.revoke();
         revealPending_ = false;
-        if (!scroll_.IsLoaded() || interaction_.HasSelection()) return;
-        const auto missing = InputBottom() - scroll_.ViewportHeight();
-        if (!following_) {
-            following_ = missing <= kLayoutTolerance;
-        } else if (missing + kInputInset > kLayoutTolerance) {
-            scroll_.ChangeView(nullptr, scroll_.VerticalOffset() + missing + kInputInset, nullptr, true);
+        if (!following_ || !scroll_.IsLoaded() || interaction_.HasSelection()) return;
+        const auto missing =
+            InputBottom() - scroll_.ViewportHeight() + kInputInset;
+        if (missing > kLayoutTolerance) {
+            const auto target = std::clamp(
+                scroll_.VerticalOffset() + missing,
+                0.0,
+                scroll_.ScrollableHeight());
+            scroll_.ChangeView(nullptr, target, nullptr, true);
         }
     });
     scroll_.InvalidateArrange();

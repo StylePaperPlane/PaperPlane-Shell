@@ -2,6 +2,11 @@
 
 #include <utility>
 
+void CommandRegistry::Reset(const std::string& clientId) {
+    const std::lock_guard lock(mutex_);
+    clients_.erase(clientId);
+}
+
 bool CommandRegistry::Submit(
     const std::string& clientId,
     AsyncCommandOffer offer) {
@@ -104,6 +109,11 @@ std::optional<AsyncCommandStatus> CommandRegistry::Status(
         {}};
 }
 
+void CommandRegistry::ResizeTerminal(const std::string& clientId, TerminalSize size) {
+    const std::lock_guard lock(mutex_);
+    clients_[clientId].terminal = size;
+}
+
 CommandPoll CommandRegistry::Poll(
     const std::string& clientId,
     const std::optional<AsyncCommandEvent>& event,
@@ -129,7 +139,7 @@ CommandPoll CommandRegistry::Poll(
         offer->input = tasks.pending.front();
         tasks.offeredInput = offer->input->id;
     }
-    return {std::move(offer), disposition};
+    return {std::move(offer), disposition, tasks.terminal};
 }
 
 void CommandRegistry::ClientTasks::UpdateProgress(const AsyncCommandProgress& report) {

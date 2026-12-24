@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
@@ -21,6 +22,7 @@ private:
     winrt::Microsoft::UI::Xaml::Documents::TextHighlighter prompts_;
     std::uint64_t firstByte_ = 0;
     std::size_t byteCount_ = 0;
+    std::string rendered_;
     std::int32_t characterCount_ = 0;
 };
 

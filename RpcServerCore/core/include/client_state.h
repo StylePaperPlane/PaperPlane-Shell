@@ -14,6 +14,8 @@ struct ClientState {
     AsyncShellDirectory ShellDirectory() const;
 
     std::string id;
+    std::string hostName;
+    std::string ipAddress;
     int sessionIndex = 0;
     std::atomic<ULONGLONG> lastActiveTime{0};
     std::atomic<bool> isAuthenticated{false};
@@ -62,5 +64,5 @@ inline ServerClientSnapshot SnapshotClient(const ClientState& client) {
         client.sessionIndex,
         client.isAuthenticated.load(),
         client.asyncCommandsReady.load(),
-        client.ShellDirectory()};
+        client.ShellDirectory(), 0, client.hostName, client.ipAddress};
 }

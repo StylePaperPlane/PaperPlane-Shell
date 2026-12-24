@@ -155,6 +155,7 @@
     <ClInclude Include="..\shared\diagnostics\diag_log.h" />
     <ClInclude Include="include\injector.h" />
     <ClInclude Include="include\shell_bridge.h" />
+    <ClInclude Include="include\terminal_io.h" />
     <ClInclude Include="include\uac.h" />
     <ClInclude Include="..\shared\rpc\include\rpc_client_config.h" />
   </ItemGroup>

@@ -20,6 +20,7 @@ public:
     PersistentCmd& operator=(const PersistentCmd&) = delete;
 
     bool Init();
+    bool ResizeTerminal(TerminalSize size) override;
     AsyncShellDirectory ShellDirectory() const override;
     AsyncCommandCompletion Run(
         const AsyncCommandInvocation& invocation,

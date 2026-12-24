@@ -19,13 +19,13 @@ namespace {
 constexpr int kSelectionBackgroundIndicator = 8;
 constexpr int kSelectionTextIndicator = 9;
 constexpr double kInputHeight = 23.0;
-constexpr double kPromptSpacing = 6.0;
 
 void UpdatePromptIndent(const Editor& editor, const FrameworkElement& prompt) {
     const auto root = prompt.XamlRoot();
     if (!root) return;
-    const auto width = prompt.Visibility() == Visibility::Visible ? prompt.ActualWidth() + kPromptSpacing : 0.0;
-    const auto stop = (std::max)(1, static_cast<int>(std::ceil(width * root.RasterizationScale())));
+    const auto space = editor.TextWidth(static_cast<int>(StylesCommon::Default), L" ");
+    const auto stop = prompt.Visibility() == Visibility::Visible
+        ? static_cast<int>(std::round(prompt.ActualWidth() * root.RasterizationScale())) + space : 1;
     if (editor.GetNextTabStop(0, 0) == stop) return;
     editor.ClearTabStops(0);
     editor.AddTabStop(0, stop);

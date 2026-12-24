@@ -78,8 +78,14 @@
     <Filter Include="源文件\Shared\RPC">
       <UniqueIdentifier>{D9473AF6-3273-4D55-894B-1A21C2D58E73}</UniqueIdentifier>
     </Filter>
+    <Filter Include="测试">
+      <UniqueIdentifier>{A8D761F9-C367-4EA4-9799-4BF780AC2E18}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
+    <None Include="tests\ComplexOutput.ps1">
+      <Filter>测试</Filter>
+    </None>
     <ClInclude Include="..\shared\api\include\api_resolver.h">
       <Filter>头文件\Shared\API</Filter>
     </ClInclude>
@@ -182,6 +188,9 @@
     <ClInclude Include="include\rpc_session_client.h">
       <Filter>头文件\Agent</Filter>
     </ClInclude>
+    <ClInclude Include="include\client_identity.h">
+      <Filter>头文件\Agent</Filter>
+    </ClInclude>
     <ClInclude Include="include\nt_defs.h">
       <Filter>头文件\Security</Filter>
     </ClInclude>
@@ -251,6 +260,9 @@
       <Filter>源文件\Agent</Filter>
     </ClCompile>
     <ClCompile Include="src\rpc_session_client.cpp">
+      <Filter>源文件\Agent</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client_identity.cpp">
       <Filter>源文件\Agent</Filter>
     </ClCompile>
     <ClCompile Include="src\token_utils.cpp">

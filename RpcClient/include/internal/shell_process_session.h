@@ -3,10 +3,13 @@
 #include <Windows.h>
 
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 
 #include "privileged_shell_process.h"
+#include "terminal_size.h"
 
 class ShellProcessLauncher;
 
@@ -21,6 +24,7 @@ public:
     ShellProcessSession& operator=(const ShellProcessSession&) = delete;
 
     bool Start();
+    bool Resize(TerminalSize size);
     void Stop();
     bool IsRunning(DWORD* exitCode = nullptr) const;
     bool ExitCode(DWORD& exitCode) const;
@@ -40,4 +44,7 @@ private:
     std::string promptToken_;
     std::string pendingRead_;
     bool ready_ = false;
+    std::mutex sizeMutex_;
+    TerminalSize requested_;
+    std::optional<TerminalSize> applied_;
 };

@@ -15,7 +15,9 @@
 #include "command_task.h"
 #include "console_command.h"
 #include "console_renderer.h"
+#include "client_directory.h"
 #include "client_state.h"
+#include "internal/pipe_protocol.h"
 #include "pipe_client.h"
 #include "pipe_server.h"
 #include "internal/command_control.h"
@@ -110,6 +112,54 @@ public:
     std::string inputValue;
 };
 
+void CheckClientIdentity() {
+    const std::string id = "74bec1c1-38a8-485a-81df-4d9b009407af";
+    std::string_view error;
+    const auto request = protocol::DecodeRequest(
+        protocol::EncodeAuthenticationRequest(id, "token", "工作站"), error);
+    Check(request && request->hostName == "工作站" && request->clientId == id,
+        "client identity in auth");
+
+    ClientDirectory clients;
+    const auto first = clients.Register(id, request->hostName, "127.0.0.1");
+    first.client->ApplyShellDirectory({1, "shell", "C:\\Work"});
+    const auto second = clients.Register(id, request->hostName, "::1");
+    Check(first.client == second.previous && !first.client->isAuthenticated &&
+            clients.Snapshot().size() == 1 &&
+            second.client->sessionIndex != first.client->sessionIndex &&
+            second.client->ShellDirectory().instanceId.empty(),
+        "fresh session for one installation");
+
+    server_ipc::wire::Writer data;
+    server_ipc::wire::Encode(data, SnapshotClient(*second.client));
+    server_ipc::wire::Reader reader(data.bytes);
+    const auto view = server_ipc::wire::Client(reader);
+    reader.End();
+    Check(view.id == id && view.hostName == request->hostName &&
+            view.ipAddress == "::1",
+        "client snapshot");
+
+    const auto expired =
+        clients.RemoveTimedOut(second.client->lastActiveTime + 100, 50);
+    Check(expired.size() == 1 && !clients.Find(id), "device timed out");
+    const auto reconnect = clients.Register(id, request->hostName, "127.0.0.1");
+    Check(reconnect.client->id == id && clients.Snapshot().size() == 1,
+        "reconnect after timeout");
+    clients.Register(
+        "b7176817-5325-4816-8c0e-33ce55a56c84",
+        request->hostName,
+        "127.0.0.1");
+    Check(clients.Snapshot().size() == 2,
+        "different identities with identical host name and address");
+
+    CommandRegistry commands;
+    Check(commands.Submit(id, {"one", "ver", std::nullopt}),
+        "task before reconnect");
+    commands.Reset(id);
+    Check(!commands.Poll(id, {}).offer && !commands.Status(id),
+        "no previous session task after reconnect");
+}
+
 void CheckProtocol() {
     const AsyncCommandEvent output{
         "task-1",
@@ -149,6 +199,16 @@ void CheckProtocol() {
             response->offer->input->text == offer.input->text &&
             response->offer->input->idlePrompt == 9,
         "offer round trip");
+
+    const auto sized = protocol::DecodeHeartbeatResponse(
+        protocol::EncodeHeartbeatResponse(
+            std::nullopt,
+            std::nullopt,
+            TerminalSize{120, 32}));
+    Check(sized && sized->terminal == TerminalSize{120, 32},
+        "terminal size round trip");
+    Check(!TerminalSize::Decode(0) && !TerminalSize::Decode(0xffffffff),
+        "invalid terminal sizes rejected");
 
     const AsyncShellDirectory directory{
         7,
@@ -293,6 +353,9 @@ void CheckShellStreamDecoder() {
 }
 
 void CheckConsoleParser() {
+    Check(server_console::SanitizeText("  a  \r\n\r\n\tb  ") ==
+            "  a  \n\n\tb  ",
+        "console output preserves spacing and line breaks");
     const auto select = ParseConsoleCommand("cmd 2", false);
     Check(select.kind == ConsoleCommandKind::SelectClient &&
             select.target == "2",
@@ -570,6 +633,7 @@ int main() {
     CheckShellStreamDecoder();
     CheckConsoleParser();
     CheckProtocol();
+    CheckClientIdentity();
     CheckSessionDirectoryState();
     CheckPromptRendering();
     CheckTaskAckReplay();

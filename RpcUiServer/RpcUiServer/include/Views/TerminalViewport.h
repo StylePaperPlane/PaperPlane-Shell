@@ -24,8 +24,9 @@ private:
     const TerminalInteraction& interaction_;
     bool following_ = true;
     bool revealPending_ = false;
+    double lastOffset_ = 0;
     winrt::Microsoft::UI::Xaml::FrameworkElement::Loaded_revoker loaded_;
-    winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker resized_, inputResized_;
+    winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker resized_, inputResized_, contentResized_;
     winrt::Microsoft::UI::Xaml::FrameworkElement::LayoutUpdated_revoker layoutUpdated_;
     winrt::Microsoft::UI::Xaml::Controls::ScrollViewer::ViewChanged_revoker scrolled_;
 };

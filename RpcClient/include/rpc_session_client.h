@@ -6,6 +6,7 @@
 #include <string>
 
 #include "command_task.h"
+#include "client_identity.h"
 #include "rpc_client_config.h"
 
 class AsyncCommandExecutor;
@@ -32,7 +33,8 @@ public:
 
 private:
     RPC_BINDING_HANDLE binding_ = nullptr;
+    AsyncCommandExecutor& executor_;
     CommandTask commandTask_;
-    std::string clientId_;
+    ClientIdentity identity_;
     RpcClientConfig config_{};
 };

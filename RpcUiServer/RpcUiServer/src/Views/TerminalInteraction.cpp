@@ -3,6 +3,7 @@
 #include "Views/TerminalEditor.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <utility>
 #include <winrt/Microsoft.UI.Input.h>
@@ -18,6 +19,7 @@ using namespace Media;
 namespace {
 
 constexpr float kDragThreshold = 4.0f;
+constexpr double kEdgeZone = 28.0;
 
 SolidColorBrush SystemBrush(int index) {
     const auto rgb = GetSysColor(index);
@@ -86,7 +88,8 @@ void ReleaseChildCapture(DependencyObject source, const Border& surface, const I
 
 TerminalInteraction::TerminalInteraction(const Border& surface, Control input, RichTextBlock history, RichTextBlock prompt,
     FrameworkElement separator, const TerminalEditor& editor)
-    : surface_(surface), input_(std::move(input)), history_(std::move(history)), prompt_(std::move(prompt)), editor_(editor),
+    : surface_(surface), scroll_(surface.Child().as<ScrollViewer>()), input_(std::move(input)),
+      history_(std::move(history)), prompt_(std::move(prompt)), editor_(editor),
       combined_(surface_, history_, prompt_, input_, std::move(separator), editor_) {
     for (const auto& highlight : {historyHighlight_, promptHighlight_}) {
         highlight.Background(SystemBrush(COLOR_HIGHLIGHT));
@@ -112,6 +115,27 @@ TerminalInteraction::TerminalInteraction(const Border& surface, Control input, R
     surface_.AddHandler(UIElement::RightTappedEvent(), rightTap_, true);
     using Microsoft::UI::Input::PointerDeviceType;
     using Microsoft::UI::Input::PointerUpdateKind;
+    edgeTimer_.Interval(std::chrono::milliseconds(30));
+    edgeTick_ = edgeTimer_.Tick(auto_revoke,
+        [this](auto const&, auto const&) { ScrollSelection(edgeStep_); });
+    scrolled_ = scroll_.ViewChanged(auto_revoke, [this](auto const&, auto const&) {
+        if (dragging_) combined_.Extend(dragPosition_);
+    });
+    unloaded_ = surface_.Unloaded(auto_revoke,
+        [this](auto const&, auto const&) { EndDrag(); });
+    wheel_ = box_value(Input::PointerEventHandler(
+        [this](auto const&, Input::PointerRoutedEventArgs const& args) {
+            if (!dragging_ && !HasSelection()) return;
+            const auto properties = args.GetCurrentPoint(surface_).Properties();
+            if (properties.IsHorizontalMouseWheel()) return;
+            UINT lines = 0;
+            check_bool(SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0));
+            const double step = lines == WHEEL_PAGESCROLL
+                ? scroll_.ViewportHeight() : lines * prompt_.ActualHeight();
+            ScrollSelection(-properties.MouseWheelDelta() * step / WHEEL_DELTA);
+            args.Handled(true);
+        }));
+    surface_.AddHandler(UIElement::PointerWheelChangedEvent(), wheel_, true);
     selectionHandlers_[0] = box_value(Input::PointerEventHandler([this](auto const&, const Input::PointerRoutedEventArgs& args) {
         if (args.Pointer().PointerDeviceType() != PointerDeviceType::Mouse || IsScrollBarSource(args, surface_)) return;
         const auto point = args.GetCurrentPoint(surface_);
@@ -136,7 +160,7 @@ TerminalInteraction::TerminalInteraction(const Border& surface, Control input, R
             surface_.CapturePointer(dragPointer_);
             ClearNativeSelection();
         }
-        combined_.Extend(point.Position());
+        UpdateDrag(point.Position());
         args.Handled(true);
     }));
     selectionHandlers_[2] = box_value(Input::PointerEventHandler([this](auto const&, const Input::PointerRoutedEventArgs& args) {
@@ -184,6 +208,8 @@ TerminalInteraction::TerminalInteraction(const Border& surface, Control input, R
 }
 
 TerminalInteraction::~TerminalInteraction() {
+    edgeTimer_.Stop();
+    surface_.RemoveHandler(UIElement::PointerWheelChangedEvent(), wheel_);
     const auto events = SelectionEvents();
     for (std::size_t i = 0; i < events.size(); ++i) surface_.RemoveHandler(events[i], selectionHandlers_[i]);
     surface_.RemoveHandler(UIElement::RightTappedEvent(), rightTap_);
@@ -203,7 +229,26 @@ void TerminalInteraction::ClearNativeSelection() {
     editor_.Deselect();
 }
 
+void TerminalInteraction::UpdateDrag(Windows::Foundation::Point position) {
+    dragPosition_ = position;
+    combined_.Extend(position);
+    const double bottom = surface_.ActualHeight() - position.Y;
+    const auto penetration = position.Y < kEdgeZone
+        ? position.Y - kEdgeZone : (std::max)(0.0, kEdgeZone - bottom);
+    edgeStep_ = std::clamp(penetration, -kEdgeZone, kEdgeZone);
+    if (!edgeStep_) edgeTimer_.Stop();
+    else if (!edgeTimer_.IsEnabled()) edgeTimer_.Start();
+}
+
+void TerminalInteraction::ScrollSelection(double distance) {
+    const auto offset = scroll_.VerticalOffset();
+    const auto target = std::clamp(offset + distance, 0.0, scroll_.ScrollableHeight());
+    if (target != offset) scroll_.ChangeView(nullptr, target, nullptr, true);
+}
+
 void TerminalInteraction::EndDrag() {
+    edgeTimer_.Stop();
+    edgeStep_ = 0;
     const auto pointer = std::exchange(dragPointer_, nullptr);
     pressSource_ = nullptr;
     combined_.End();

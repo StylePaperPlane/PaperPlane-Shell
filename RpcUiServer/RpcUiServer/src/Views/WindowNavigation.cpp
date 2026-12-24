@@ -92,7 +92,12 @@ void WindowNavigation::RenderHosts() {
     const auto markup = root_.Resources().Lookup(box_value(L"HostRowTemplate")).as<DataTemplate>();
     for (const auto& client : workspace_->Clients()) {
         auto row = markup.LoadContent().as<FrameworkElement>();
-        row.FindName(L"HostName").as<TextBlock>().Text(DisplayText(client.id));
+        const auto name = DisplayText(client.DisplayName());
+        row.FindName(L"HostName").as<TextBlock>().Text(name);
+        row.FindName(L"HostAddress").as<TextBlock>().Text(DisplayText(client.ipAddress));
+        const auto fingerprint = row.FindName(L"HostFingerprint").as<TextBlock>();
+        fingerprint.Text(client.hostName.empty() ? hstring{L"—"} : DisplayText(client.id));
+        ToolTipService::SetToolTip(fingerprint, box_value(fingerprint.Text()));
         auto details = "会话 #" + std::to_string(client.sessionIndex);
         if (!client.shellDirectory.workingDirectory.empty()) details += " · " + client.shellDirectory.workingDirectory;
         row.FindName(L"HostDetails").as<TextBlock>().Text(DisplayText(details));
@@ -110,7 +115,8 @@ void WindowNavigation::RenderHosts() {
             if (const auto self = weak.lock()) self->OpenHost(id);
         });
         Automation::AutomationProperties::SetName(item,
-            hstring{DisplayText(client.id) + L"，" + state + L"，上线时间 " + onlineTime});
+            hstring{name + L"，" + DisplayText(client.ipAddress) + L"，" +
+                fingerprint.Text() + L"，" + state + L"，上线时间 " + onlineTime});
         rows.Append(item);
         if (client.id == selected) hostList_.SelectedItem(item);
     }
@@ -124,9 +130,10 @@ void WindowNavigation::OpenHost(const std::string& id) {
     }
 
     const auto weak = weak_from_this();
+    const auto name = workspace_->Tab(id)->name;
     auto view = std::make_unique<ShellView>(
         Application::Current().Resources().Lookup(box_value(L"ShellTemplate")).as<DataTemplate>(),
-        DisplayText(id), ShellActions{
+        DisplayText(name), ShellActions{
             [weak, id](std::string text) {
                 if (auto self = weak.lock()) {
                     std::optional<std::uint32_t> seconds;
@@ -153,12 +160,15 @@ void WindowNavigation::OpenHost(const std::string& id) {
                     self->Render();
                 }
             },
-            [weak, id] { if (auto self = weak.lock()) self->ConfirmDestroy(id); }
+            [weak, id] { if (auto self = weak.lock()) self->ConfirmDestroy(id); },
+            [weak, id](TerminalSize size) {
+                if (auto self = weak.lock()) self->workspace_->Resize(id, size);
+            }
         });
     view->ApplyAppearance(appearance_, highContrast_);
     NavigationViewItem item;
     item.Tag(box_value(to_hstring(id)));
-    item.Icon(MakeSessionIcon(id));
+    item.Icon(MakeSessionIcon(name));
     Grid row;
     row.Width(140);
     row.ColumnDefinitions().Append(ColumnDefinition());
@@ -166,7 +176,7 @@ void WindowNavigation::OpenHost(const std::string& id) {
     closeColumn.Width(GridLengthHelper::Auto());
     row.ColumnDefinitions().Append(closeColumn);
     TextBlock label;
-    label.Text(DisplayText(id));
+    label.Text(DisplayText(name));
     label.TextTrimming(TextTrimming::CharacterEllipsis);
     label.VerticalAlignment(VerticalAlignment::Center);
     row.Children().Append(label);
@@ -182,7 +192,7 @@ void WindowNavigation::OpenHost(const std::string& id) {
     Grid::SetColumn(close, 1);
     row.Children().Append(close);
     item.Content(row);
-    Automation::AutomationProperties::SetName(item, DisplayText(id));
+    Automation::AutomationProperties::SetName(item, DisplayText(name));
     Automation::AutomationProperties::SetAutomationId(item, L"HostShellPage");
     views_.emplace(id, OpenView{item, close, std::move(view)});
     navigation_.MenuItems().Append(item);
@@ -210,7 +220,7 @@ fire_and_forget WindowNavigation::ConfirmDestroy(std::string client) {
     dialog.XamlRoot(root_.XamlRoot());
     dialog.RequestedTheme(root_.ActualTheme());
     dialog.Title(box_value(L"销毁此 Shell 会话？"));
-    auto message = std::wstring(DisplayText(client).c_str());
+    auto message = std::wstring(DisplayText(tab->name).c_str());
     message += tab->online && tab->ready
         ? L" 的 Shell 会退出，运行中的任务将结束。其他 Host 正在查看此会话时也会受到影响。"
         : L" 当前离线。销毁会移除此工作台中的会话页面。";

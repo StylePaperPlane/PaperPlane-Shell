@@ -53,7 +53,7 @@ ConsoleInput::ConsoleInput(HANDLE input, HANDLE output)
     if (console_) {
         // Native key records avoid CRT EOF/error ambiguity after Ctrl+C.
         const DWORD mode = (originalMode_ | ENABLE_EXTENDED_FLAGS |
-            ENABLE_PROCESSED_INPUT) & ~(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT |
+            ENABLE_PROCESSED_INPUT | ENABLE_WINDOW_INPUT) & ~(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT |
                 ENABLE_QUICK_EDIT_MODE | ENABLE_MOUSE_INPUT |
                 ENABLE_VIRTUAL_TERMINAL_INPUT);
         if (!SetConsoleMode(input_, mode)) {
@@ -74,12 +74,22 @@ void ConsoleInput::Echo(std::wstring_view text) {
         &written, nullptr);
 }
 
-ConsoleInputResult ConsoleInput::ReadLine(std::string& line) {
-    line.clear();
-    return console_ ? ReadConsoleLine(line) : ReadRedirectedLine(line);
+void ConsoleInput::ReportSize(const ResizeHandler& resized) const {
+    if (!resized) return;
+    CONSOLE_SCREEN_BUFFER_INFO info{};
+    if (GetConsoleScreenBufferInfo(output_, &info)) {
+        const auto& view = info.srWindow;
+        resized(TerminalSize::Fit(view.Right - view.Left + 1, view.Bottom - view.Top + 1));
+    }
 }
 
-ConsoleInputResult ConsoleInput::ReadConsoleLine(std::string& line) {
+ConsoleInputResult ConsoleInput::ReadLine(std::string& line, const ResizeHandler& resized) {
+    line.clear();
+    return console_ ? ReadConsoleLine(line, resized) : ReadRedirectedLine(line);
+}
+
+ConsoleInputResult ConsoleInput::ReadConsoleLine(std::string& line, const ResizeHandler& resized) {
+    ReportSize(resized);
     std::wstring buffer;
     std::size_t cursor = 0;
     wchar_t pendingHigh = 0;
@@ -95,6 +105,10 @@ ConsoleInputResult ConsoleInput::ReadConsoleLine(std::string& line) {
         DWORD count = 0;
         if (!ReadConsoleInputW(input_, &record, 1, &count)) {
             return ConsoleInputResult::End;
+        }
+        if (record.EventType == WINDOW_BUFFER_SIZE_EVENT) {
+            ReportSize(resized);
+            continue;
         }
         if (record.EventType != KEY_EVENT || !record.Event.KeyEvent.bKeyDown) {
             continue;

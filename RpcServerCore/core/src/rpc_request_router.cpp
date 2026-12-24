@@ -4,6 +4,7 @@
 
 #include "client_directory.h"
 #include "client_online_times.h"
+#include "rpc_service.h"
 #include "transport_config.h"
 
 namespace protocol = async_command_protocol;
@@ -17,17 +18,21 @@ RpcRequestRouter::RpcRequestRouter(
       onlineTimes_(onlineTimes) {}
 
 std::string RpcRequestRouter::HandleAuthRequest(
-    const protocol::Request& request) {
+    const protocol::Request& request,
+    RPC_BINDING_HANDLE binding) {
     if (request.clientId.empty() ||
         request.token != rpcconfig::AuthToken()) {
         return protocol::EncodeAuthenticationResponse(false);
     }
 
+    auto address = RpcPeerAddress(binding);
+    if (address.empty()) return protocol::EncodeError("Client address unavailable");
     const auto registration =
-        state_.clients.Register(request.clientId);
-    if (registration.isNew) {
-        events_.OnClientConnected(onlineTimes_.Record(SnapshotClient(*registration.client)));
-    }
+        state_.clients.Register(request.clientId, request.hostName, std::move(address));
+    state_.commands.Reset(request.clientId);
+    if (registration.previous)
+        onlineTimes_.Remove(SnapshotClient(*registration.previous));
+    events_.OnClientConnected(onlineTimes_.Record(SnapshotClient(*registration.client)));
     return protocol::EncodeAuthenticationResponse(true);
 }
 
@@ -74,11 +79,13 @@ std::string RpcRequestRouter::HandleHeartbeat(
 
     return protocol::EncodeHeartbeatResponse(
         acknowledgment,
-        poll.offer);
+        poll.offer,
+        poll.terminal);
 }
 
 std::string RpcRequestRouter::HandleRequest(
-    const std::string& requestJson) {
+    const std::string& requestJson,
+    RPC_BINDING_HANDLE binding) {
     std::string_view error;
     const auto request =
         protocol::DecodeRequest(requestJson, error);
@@ -86,7 +93,7 @@ std::string RpcRequestRouter::HandleRequest(
         return protocol::EncodeError(error);
     }
     if (request->kind == protocol::RequestKind::Authenticate) {
-        return HandleAuthRequest(*request);
+        return HandleAuthRequest(*request, binding);
     }
     return HandleHeartbeat(*request);
 }

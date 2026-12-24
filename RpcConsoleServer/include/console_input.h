@@ -2,8 +2,10 @@
 
 #include <Windows.h>
 
+#include <functional>
 #include <string>
 #include <string_view>
+#include "terminal_size.h"
 
 enum class ConsoleInputResult { Line, Interrupt, End };
 
@@ -18,11 +20,14 @@ public:
     ConsoleInput(const ConsoleInput&) = delete;
     ConsoleInput& operator=(const ConsoleInput&) = delete;
 
-    ConsoleInputResult ReadLine(std::string& line);
+    using ResizeHandler = std::function<void(TerminalSize)>;
+    ConsoleInputResult ReadLine(std::string& line, const ResizeHandler& resized = {});
+    bool IsInteractive() const { return console_; }
 
 private:
     void Echo(std::wstring_view text);
-    ConsoleInputResult ReadConsoleLine(std::string& line);
+    void ReportSize(const ResizeHandler& resized) const;
+    ConsoleInputResult ReadConsoleLine(std::string& line, const ResizeHandler& resized);
     ConsoleInputResult ReadRedirectedLine(std::string& line);
 
     HANDLE input_;

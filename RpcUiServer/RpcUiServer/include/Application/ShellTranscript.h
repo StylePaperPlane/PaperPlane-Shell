@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-#include "Application/ShellTraceFilter.h"
+#include "Application/TerminalScreen.h"
 
 namespace rpc::ui {
 
@@ -13,7 +13,10 @@ namespace rpc::ui {
 // across output events. The stored transcript is independent of display style.
 class ShellTranscript {
 public:
+    ShellTranscript() = default;
+    ShellTranscript(int columns, int rows) : screen_(columns, rows) {}
     void Append(std::string_view bytes);
+    void Resize(TerminalSize size);
     void AppendCommand(std::string_view prompt, std::string_view command);
     void FinishOutput();
     void FinishCommand();
@@ -23,14 +26,15 @@ public:
     std::string_view TrailingPrompt() const;
 
 private:
-    void SeparatePrompt(std::size_t position);
     void Trim();
+    void Render(bool finished);
+    void ApplyOutput(std::string_view bytes);
+    std::string activeOutput_;
     enum class Escape { Text, Start, Csi, String, StringEnd, Intermediate };
     Escape escape_ = Escape::Text;
-    bool carriageReturn_ = false;
-    std::optional<ShellTraceFilter::LineBreak> cursorBreak_;
     std::string csiParameters_;
-    ShellTraceFilter traceFilter_;
+    TerminalScreen screen_;
+    std::size_t committed_ = 0;
     std::string text_;
     std::uint64_t firstByte_ = 0;
 };

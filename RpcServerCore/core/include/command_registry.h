@@ -9,6 +9,7 @@
 #include <unordered_map>
 
 #include "async_command_types.h"
+#include "terminal_size.h"
 
 struct AsyncCommandStatus {
     std::string id;
@@ -28,11 +29,14 @@ enum class CommandReportDisposition {
 struct CommandPoll {
     std::optional<AsyncCommandOffer> offer;
     CommandReportDisposition report = CommandReportDisposition::None;
+    std::optional<TerminalSize> terminal = std::nullopt;
 };
 
 class CommandRegistry {
 public:
+    void Reset(const std::string& clientId);
     bool Submit(const std::string& clientId, AsyncCommandOffer offer);
+    void ResizeTerminal(const std::string& clientId, TerminalSize size);
     bool Cancel(const std::string& clientId);
     bool SendInput(
         const std::string& clientId,
@@ -47,6 +51,7 @@ public:
 
 private:
     struct ClientTasks {
+        std::optional<TerminalSize> terminal;
         std::optional<AsyncCommandOffer> active;
         std::optional<AsyncCommandStatus> lastCompleted;
         std::uint32_t sequence = 0;

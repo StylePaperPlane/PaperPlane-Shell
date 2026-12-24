@@ -244,6 +244,17 @@ SubmitCommandResult PipeClient::SubmitCommand(std::string_view clientId,
     return result;
 }
 
+bool PipeClient::ResizeTerminal(std::string_view clientId, TerminalSize size) {
+    wire::Writer payload;
+    payload.String(clientId);
+    payload.U32(size.Packed());
+    const auto response = impl_->Request(wire::Kind::ResizeTerminal, payload);
+    wire::Reader in(response);
+    const bool result = in.Bool();
+    in.End();
+    return result;
+}
+
 bool PipeClient::CancelCommand(std::string_view clientId) {
     wire::Writer payload; 
     payload.String(clientId);

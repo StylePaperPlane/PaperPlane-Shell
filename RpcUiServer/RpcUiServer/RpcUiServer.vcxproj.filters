@@ -61,6 +61,7 @@
     <ClInclude Include="include\Application\ShellTask.h"><Filter>Header Files\Application\Terminal</Filter></ClInclude>
     <ClInclude Include="include\Application\ShellTraceFilter.h"><Filter>Header Files\Application\Terminal</Filter></ClInclude>
     <ClInclude Include="include\Application\ShellTranscript.h"><Filter>Header Files\Application\Terminal</Filter></ClInclude>
+    <ClInclude Include="include\Application\TerminalScreen.h"><Filter>Header Files\Application\Terminal</Filter></ClInclude>
     <ClInclude Include="include\Application\TerminalCommand.h"><Filter>Header Files\Application\Terminal</Filter></ClInclude>
     <ClInclude Include="include\Assets\ResourceIds.h"><Filter>Header Files\Resources</Filter></ClInclude>
     <ClInclude Include="include\Infrastructure\RegistrySettingsStore.h"><Filter>Header Files\Infrastructure\Settings</Filter></ClInclude>
@@ -95,6 +96,7 @@
     <ClCompile Include="src\Application\CommandHistory.cpp"><Filter>Source Files\Application\Terminal</Filter></ClCompile>
     <ClCompile Include="src\Application\ShellTraceFilter.cpp"><Filter>Source Files\Application\Terminal</Filter></ClCompile>
     <ClCompile Include="src\Application\ShellTranscript.cpp"><Filter>Source Files\Application\Terminal</Filter></ClCompile>
+    <ClCompile Include="src\Application\TerminalScreen.cpp"><Filter>Source Files\Application\Terminal</Filter></ClCompile>
     <ClCompile Include="src\Infrastructure\AppearanceStore.cpp"><Filter>Source Files\Infrastructure\Settings</Filter></ClCompile>
     <ClCompile Include="src\Infrastructure\GeneralPreferencesStore.cpp"><Filter>Source Files\Infrastructure\Settings</Filter></ClCompile>
     <ClCompile Include="src\Infrastructure\CoreConnection.cpp"><Filter>Source Files\Infrastructure\Core</Filter></ClCompile>

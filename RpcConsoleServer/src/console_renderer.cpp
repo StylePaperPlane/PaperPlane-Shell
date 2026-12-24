@@ -12,6 +12,7 @@ std::string SanitizeText(std::string text) {
     result.reserve(text.size());
     for (std::size_t index = 0; index < text.size(); ++index) {
         const auto character = text[index];
+        if (character == '\r' && index + 1 < text.size() && text[index + 1] == '\n') continue;
         if (character == '\x1b') {
             if (index + 1 < text.size() && text[index + 1] == '[') {
                 index += 2;

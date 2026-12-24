@@ -23,7 +23,7 @@ void WorkspaceTray::Render(CoreState state, bool ownsCore, std::span<const Devic
     }
     for (const auto& change : changes) {
         if (change.online ? notifyOnline_ : notifyOffline_) {
-            Notify(change.online ? L"设备上线" : L"设备下线", DisplayText(change.id));
+            Notify(change.online ? L"设备上线" : L"设备下线", DisplayText(change.name));
         }
     }
 }

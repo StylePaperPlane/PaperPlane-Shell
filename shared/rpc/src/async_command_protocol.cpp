@@ -247,8 +247,9 @@ std::optional<Request> DecodeRequest(
         Request request;
         request.kind = RequestKind::Authenticate;
         request.clientId = clientId;
+        request.hostName = Field(json, "host_name").value_or("");
         request.token = Field(json, "token").value_or("");
-        if (!ValidClientId(request.clientId) ||
+        if (!ValidClientId(request.clientId) || request.hostName.size() > 128 ||
             request.token.size() > 128) {
             error = "Invalid authentication request";
             return std::nullopt;
@@ -309,10 +310,12 @@ std::optional<Request> DecodeRequest(
 
 std::string EncodeAuthenticationRequest(
     std::string_view clientId,
-    std::string_view token) {
+    std::string_view token,
+    std::string_view hostName) {
     std::string json = "{";
     AddField(json, "type", "auth");
     AddField(json, "token", token);
+    if (!hostName.empty()) AddField(json, "host_name", hostName);
     AddField(json, "id", clientId);
     return json + '}';
 }
@@ -383,6 +386,12 @@ std::optional<HeartbeatResponse> DecodeHeartbeatResponse(
         return response;
     }
 
+    if (const auto field = Field(json, "terminal_size")) {
+        const auto packed = ParseNumber(*field);
+        if (!packed) return std::nullopt;
+        response.terminal = TerminalSize::Decode(*packed);
+        if (!response.terminal) return std::nullopt;
+    }
     const auto ackId = Field(json, "ack_id");
     const auto ackSequence = Field(json, "ack_sequence");
     if (ackId || ackSequence) {
@@ -417,9 +426,11 @@ std::string EncodeAuthenticationResponse(bool authenticated) {
 
 std::string EncodeHeartbeatResponse(
     const std::optional<AsyncCommandAcknowledgment>& acknowledgment,
-    const std::optional<AsyncCommandOffer>& offer) {
+    const std::optional<AsyncCommandOffer>& offer,
+    std::optional<TerminalSize> terminal) {
     std::string json = "{";
     AddField(json, "status", "success");
+    if (terminal) AddField(json, "terminal_size", std::to_string(terminal->Packed()));
     if (acknowledgment) {
         AddField(json, "ack_id", acknowledgment->taskId);
         AddField(json, "ack_sequence",

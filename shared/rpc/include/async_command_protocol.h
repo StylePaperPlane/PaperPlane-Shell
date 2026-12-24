@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "async_command_types.h"
+#include "terminal_size.h"
 
 namespace async_command_protocol {
 
@@ -24,6 +25,7 @@ enum class ResponseStatus {
 struct Request {
     RequestKind kind = RequestKind::Heartbeat;
     std::string clientId;
+    std::string hostName;
     std::string token;
     bool asyncCommandsSupported = false;
     std::optional<AsyncCommandEvent> event;
@@ -35,13 +37,15 @@ struct HeartbeatResponse {
     ResponseStatus status = ResponseStatus::Error;
     std::optional<AsyncCommandAcknowledgment> acknowledgment;
     std::optional<AsyncCommandOffer> offer;
+    std::optional<TerminalSize> terminal;
 };
 
 std::optional<Request> DecodeRequest(const std::string& json, std::string_view& error);
 
 std::string EncodeAuthenticationRequest(
     std::string_view clientId,
-    std::string_view token);
+    std::string_view token,
+    std::string_view hostName = {});
 
 std::string EncodeHeartbeatRequest(
     std::string_view clientId,
@@ -57,7 +61,8 @@ std::string EncodeAuthenticationResponse(bool authenticated);
 
 std::string EncodeHeartbeatResponse(
     const std::optional<AsyncCommandAcknowledgment>& acknowledgment,
-    const std::optional<AsyncCommandOffer>& offer);
+    const std::optional<AsyncCommandOffer>& offer,
+    std::optional<TerminalSize> terminal = std::nullopt);
 
 std::string EncodeError(std::string_view message);
 

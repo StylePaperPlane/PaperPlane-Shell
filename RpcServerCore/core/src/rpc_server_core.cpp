@@ -240,6 +240,17 @@ SubmitCommandResult RpcServerCore::SubmitCommand(
     return {ServerControlStatus::Success, taskId};
 }
 
+bool RpcServerCore::ResizeTerminal(std::string_view clientId, TerminalSize size) {
+    const std::string key(clientId);
+    const auto client = impl_->state.clients.Find(key);
+    if (!client || !client->isAuthenticated.load() ||
+        !client->asyncCommandsReady.load()) {
+        return false;
+    }
+    impl_->state.commands.ResizeTerminal(key, size);
+    return true;
+}
+
 bool RpcServerCore::CancelCommand(std::string_view clientId) {
     return impl_->state.commands.Cancel(std::string(clientId));
 }

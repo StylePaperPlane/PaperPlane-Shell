@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "async_command_types.h"
+#include "terminal_size.h"
 
 struct AsyncCommandInvocation {
     std::string taskId;
@@ -27,6 +28,7 @@ public:
     // Returns the latest execution-layer view. The generation and instance ID
     // let the session owner reject late reports from a previous shell.
     virtual AsyncShellDirectory ShellDirectory() const = 0;
+    virtual bool ResizeTerminal(TerminalSize) { return false; }
 
     virtual AsyncCommandCompletion Run(
         const AsyncCommandInvocation& invocation,

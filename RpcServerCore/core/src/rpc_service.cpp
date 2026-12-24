@@ -20,12 +20,27 @@ void SetRpcRequestRouter(RpcRequestRouter* router) {
     g_requestRouter = router;
 }
 
+std::string RpcPeerAddress(RPC_BINDING_HANDLE binding) {
+    RPC_BINDING_HANDLE peer = nullptr;
+    if (RpcBindingServerFromClient(binding, &peer) != RPC_S_OK) return {};
+    RPC_CSTR text = nullptr;
+    const auto converted = RpcBindingToStringBindingA(peer, &text);
+    RpcBindingFree(&peer);
+    if (converted != RPC_S_OK) return {};
+    RPC_CSTR address = nullptr;
+    const auto parsed = RpcStringBindingParseA(
+        text, nullptr, nullptr, &address, nullptr, nullptr);
+    RpcStringFreeA(&text);
+    if (parsed != RPC_S_OK || !address) return {};
+    std::string result(reinterpret_cast<const char*>(address));
+    RpcStringFreeA(&address);
+    return result;
+}
+
 void JsonCall(
     handle_t IDL_handle,
     unsigned char* jsonInput,
     unsigned char** jsonOutput) {
-    UNREFERENCED_PARAMETER(IDL_handle);
-
     if (jsonOutput == nullptr) {
         return;
     }
@@ -38,7 +53,7 @@ void JsonCall(
                 reinterpret_cast<char*>(jsonInput),
                 requestJson)) {
             responseJson =
-                g_requestRouter->HandleRequest(requestJson);
+                g_requestRouter->HandleRequest(requestJson, IDL_handle);
         } else {
             responseJson = async_command_protocol::EncodeError(
                 "Invalid encrypted payload");

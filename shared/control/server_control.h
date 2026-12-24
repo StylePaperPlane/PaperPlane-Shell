@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "server_event_sink.h"
+#include "terminal_size.h"
 
 enum class ServerControlStatus {
     Success,
@@ -44,6 +45,7 @@ public:
         std::string_view command,
         std::optional<std::uint32_t> timeoutSeconds) = 0;
     virtual bool CancelCommand(std::string_view clientId) = 0;
+    virtual bool ResizeTerminal(std::string_view clientId, TerminalSize size) = 0;
     virtual bool SendInput(
         std::string_view clientId,
         std::string_view taskId,

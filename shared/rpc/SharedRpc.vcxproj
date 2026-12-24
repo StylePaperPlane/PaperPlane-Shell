@@ -112,6 +112,8 @@
   <ItemGroup>
     <ClInclude Include="include\async_command_protocol.h" />
     <ClInclude Include="include\async_command_types.h" />
+    <ClInclude Include="include\shell_transport.h" />
+    <ClInclude Include="include\terminal_size.h" />
     <ClInclude Include="include\message.h" />
     <ClInclude Include="include\rpc_client_config.h" />
     <ClInclude Include="include\transport_config.h" />

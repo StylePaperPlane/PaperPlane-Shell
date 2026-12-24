@@ -1,23 +1,23 @@
 #include "client_directory.h"
 
-ClientRegistration ClientDirectory::Register(const std::string& id) {
-    const std::lock_guard lock(mutex_);
+#include <utility>
 
-    const auto existing = clients_.find(id);
-    if (existing != clients_.end()) {
-        const auto& client = existing->second;
-        client->lastActiveTime = GetTickCount64();
-        client->isAuthenticated = true;
-        return {client, false};
-    }
+ClientRegistration ClientDirectory::Register(
+    const std::string& id,
+    const std::string& hostName,
+    std::string address) {
+    const std::lock_guard lock(mutex_);
 
     auto client = std::make_shared<ClientState>();
     client->id = id;
+    client->hostName = hostName;
+    client->ipAddress = std::move(address);
     client->sessionIndex = nextSessionIndex_++;
     client->lastActiveTime = GetTickCount64();
     client->isAuthenticated = true;
-    clients_.emplace(id, client);
-    return {client, true};
+    auto previous = std::exchange(clients_[id], client);
+    if (previous) previous->isAuthenticated = false;
+    return {client, std::move(previous)};
 }
 
 std::shared_ptr<ClientState> ClientDirectory::Find(

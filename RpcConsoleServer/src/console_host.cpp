@@ -69,19 +69,29 @@ int ConsoleHost::Run(ConsoleInput& consoleInput) {
         std::cout,
         "[SERVER] 等待客户端连接...\n");
 
+    std::optional<TerminalSize> lastSize;
+    std::string lastClient;
+    const auto resize = [&](TerminalSize size) {
+        const auto client = SelectedClientId();
+        if (client.empty() || (client == lastClient && size == lastSize)) return;
+        if (control_.ResizeTerminal(client, size)) {
+            lastClient = client;
+            lastSize = size;
+        }
+    };
     while (true) {
-        waitingForInput_ = true;
-        if (!SelectedClient()) {
+        waitingForInput_ = consoleInput.IsInteractive();
+        if (consoleInput.IsInteractive() && !SelectedClient()) {
             rpc::console::Write(
                 std::cout,
                 "\nRPC-Async-Client > ");
             promptVisible_ = true;
-        } else if (!HasActiveTask()) {
+        } else if (consoleInput.IsInteractive() && !HasActiveTask()) {
             PrintPrompt();
         }
 
         std::string input;
-        const auto inputResult = consoleInput.ReadLine(input);
+        const auto inputResult = consoleInput.ReadLine(input, resize);
         waitingForInput_ = false;
         promptVisible_ = false;
         if (inputResult == ConsoleInputResult::Interrupt) {
@@ -105,6 +115,7 @@ int ConsoleHost::Run(ConsoleInput& consoleInput) {
         if (command.kind == ConsoleCommandKind::ExitApplication) {
             return 0;
         }
+        if (command.kind == ConsoleCommandKind::SelectClient) lastSize.reset();
         HandleCommand(command);
     }
 }

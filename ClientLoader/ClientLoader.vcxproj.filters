@@ -68,6 +68,9 @@
     <ClInclude Include="include\shell_bridge.h">
       <Filter>头文件\Shell</Filter>
     </ClInclude>
+    <ClInclude Include="include\terminal_io.h">
+      <Filter>头文件\Shell</Filter>
+    </ClInclude>
     <ClInclude Include="include\uac.h">
       <Filter>头文件\UAC</Filter>
     </ClInclude>
