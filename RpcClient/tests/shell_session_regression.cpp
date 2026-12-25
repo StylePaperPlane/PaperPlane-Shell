@@ -84,6 +84,12 @@ void CheckStateMachine() {
         "foreground interrupt preserves nested session");
     Check(Interrupt(sessions).kind == ShellInputKind::Ignore,
         "late foreground interrupt cannot exit an idle shell");
+    auto blank = sessions.ApplyInput({1, {}, sessions.IdlePrompt()});
+    Check(blank.kind == ShellInputKind::Line && blank.text.empty(),
+        "idle nested shell forwards an empty line without command wrapping");
+    auto spaces = sessions.ApplyInput({2, " \t", sessions.IdlePrompt()});
+    Check(spaces.kind == ShellInputKind::Line && spaces.text == " \t",
+        "idle nested shell preserves a whitespace-only line");
 
     while (prompts.size() > 1) {
         const auto idlePrompt = sessions.IdlePrompt();
@@ -137,9 +143,16 @@ void CheckDialects() {
         ShellKind::Cmd, root);
     Check(path && path->kind == ShellKind::PowerShell, "quoted executable path");
     const auto fromPS = PrepareShellLaunch("cmd /k", ShellKind::PowerShell, root);
-    Check(fromPS && fromPS->command.find("'prompt $_") != std::string::npos &&
-            fromPS->command.find("$_$P$G'") != std::string::npos,
-        "PowerShell quoting preserves cmd prompt dollar expressions");
+    Check(fromPS && fromPS->command.starts_with("$env:PROMPT = '$_") &&
+            fromPS->command.find("$_$P$G'; & 'cmd'") != std::string::npos &&
+            fromPS->command.find(" /K ") == std::string::npos,
+        "PowerShell supplies the managed cmd prompt through the environment");
+    const auto withStartup = PrepareShellLaunch(
+        "cmd /d /k echo STARTUP_%OS%", ShellKind::WindowsPowerShell, root);
+    Check(withStartup && withStartup->command.find(" /Q /S /K 'echo STARTUP_%OS%'") !=
+            std::string::npos &&
+            withStartup->command.find("prompt ") == std::string::npos,
+        "PowerShell keeps user cmd startup separate from the private prompt");
     Check(PrepareShellLaunch("cmd /d /k echo hello", ShellKind::Cmd, root).has_value(),
         "cmd with startup command is a managed shell");
     const auto fromPSPath = PrepareShellLaunch("& 'C:\\Program Files\\PowerShell\\7\\pwsh.exe'",
@@ -500,6 +513,9 @@ public:
 
     void Submit(std::string_view command) { Dispatch(sessions.Submit(command)); }
     void Interrupt() { Dispatch(::Interrupt(sessions, sessions.IdlePrompt())); }
+    void ApplyEmptyInput() { Dispatch(sessions.ApplyInput({0, {}, sessions.IdlePrompt()})); }
+    std::size_t OutputSize() const { return visible_.size(); }
+    std::string OutputSince(std::size_t offset) const { return visible_.substr(offset); }
 
     void WaitReady(std::size_t depth) {
         const auto deadline = GetTickCount64() + 15000;
@@ -579,8 +595,16 @@ void CheckNativeShells() {
     shell.Submit("powershell -NoProfile");
     shell.WaitReady(1);
     shell.RunAndInterrupt("Start-Sleep -Seconds 30", 1);
+    const auto cmdLaunchOutput = shell.OutputSize();
     shell.Submit("cmd /d /k");
     shell.WaitReady(2);
+    Check(shell.OutputSince(cmdLaunchOutput).find("Not enough memory") == std::string::npos,
+        "managed cmd launches from PowerShell without a prompt initialization error");
+    const auto emptyLineOutput = shell.OutputSize();
+    shell.ApplyEmptyInput();
+    shell.WaitReady(2);
+    Check(shell.OutputSince(emptyLineOutput).find("& was unexpected") == std::string::npos,
+        "an empty line at a nested cmd prompt remains harmless");
     shell.RunAndInterrupt("ping -t 127.0.0.1", 2, true);
     shell.Interrupt();
     shell.WaitReady(1);
@@ -593,13 +617,21 @@ void CheckNativeShells() {
         shell.Submit("pwsh -NoProfile");
         shell.WaitReady(1);
         shell.RunAndInterrupt("Start-Sleep -Seconds 30", 1);
-        shell.Submit("powershell -NoProfile");
+        const auto pwshCmdLaunchOutput = shell.OutputSize();
+        shell.Submit("cmd /d /k");
         shell.WaitReady(2);
+        Check(shell.OutputSince(pwshCmdLaunchOutput).find("Not enough memory") == std::string::npos,
+            "managed cmd launches from pwsh without a prompt initialization error");
+        const auto pwshEmptyLineOutput = shell.OutputSize();
+        shell.ApplyEmptyInput();
+        shell.WaitReady(2);
+        Check(shell.OutputSince(pwshEmptyLineOutput).find("& was unexpected") == std::string::npos,
+            "an empty line at a nested cmd prompt from pwsh remains harmless");
         shell.Interrupt();
         shell.WaitReady(1);
         shell.Interrupt();
         shell.WaitReady(0);
-        std::cout << "PASS: real ConPTY pwsh -> powershell, interrupt and return\n";
+        std::cout << "PASS: real ConPTY pwsh -> cmd, foreground interrupts and one-level exits\n";
     } else {
         std::cout << "SKIP: native pwsh (not installed); dialect and state coverage passed\n";
     }

@@ -1,9 +1,13 @@
 #include "pch.h"
 #include "Views/TerminalHistoryView.h"
 
+#include <cmath>
+#include <icu.h>
+#include <limits>
 #include <utility>
 
 #include "Application/ShellTraceFilter.h"
+#include "Application/TerminalScreen.h"
 #include "Views/ShellView.h"
 
 namespace rpc::ui::views {
@@ -35,6 +39,53 @@ TerminalHistoryView::TerminalHistoryView(RichTextBlock surface) : surface_(std::
 
 bool TerminalHistoryView::HasSelection() const { return !surface_.SelectedText().empty(); }
 
+void TerminalHistoryView::SetFont(const Microsoft::UI::Xaml::Media::FontFamily& family) {
+    surface_.FontFamily(family);
+    Microsoft::UI::Xaml::Controls::TextBlock sample;
+    sample.FontFamily(family);
+    sample.FontSize(surface_.FontSize());
+    sample.UseLayoutRounding(false);
+    const auto advance = [&](wchar_t glyph) {
+        constexpr float infinity = std::numeric_limits<float>::infinity();
+        constexpr int count = 128;
+        sample.Text(hstring{ std::wstring(count, glyph) });
+        sample.Measure({ infinity, infinity });
+        return sample.DesiredSize().Width / count;
+        };
+    // XAML measures CharacterSpacing in thousandths of an em.
+    const auto gap = 2 * advance(L'0') - advance(L'中');
+    wideSpacing_ = static_cast<int>(std::lround(1000 * gap / sample.FontSize()));
+    for (const auto& run : wideRuns_) run.CharacterSpacing(wideSpacing_);
+}
+
+void TerminalHistoryView::AppendRuns(std::wstring_view text) {
+    const auto inlines = output_.Inlines();
+    const auto length = static_cast<std::int32_t>(text.size());
+    std::int32_t start = 0;
+    bool wide = false;
+    const auto append = [&](std::int32_t end) {
+        Run run;
+        run.Text(hstring{ text.substr(start, end - start) });
+        if (wide) {
+            run.CharacterSpacing(wideSpacing_);
+            wideRuns_.push_back(run);
+        }
+        inlines.Append(run);
+        };
+    // Keep trailing ASCII spaces out of the fallback font used for wide glyphs.
+    for (std::int32_t i = 0; i < length;) {
+        const auto pos = i;
+        UChar32 point;
+        U16_NEXT(text.data(), i, length, point);
+        const auto width = TerminalScreen::CellWidth(point);
+        if (!width || (width == 2) == wide) continue;
+        if (pos > start) append(pos);
+        start = pos;
+        wide = width == 2;
+    }
+    if (start < length) append(length);
+}
+
 bool TerminalHistoryView::Render(std::string_view text, std::uint64_t firstByte) {
     text = CompleteUtf8Prefix(text);
     const bool extends = firstByte == firstByte_ && text.starts_with(rendered_);
@@ -47,6 +98,7 @@ bool TerminalHistoryView::Render(std::string_view text, std::uint64_t firstByte)
     const bool reset = !extends;
     if (reset) {
         output_.Inlines().Clear();
+        wideRuns_.clear();
         byteCount_ = 0;
         characterCount_ = 0;
         prompts_.Ranges().Clear();
@@ -56,9 +108,7 @@ bool TerminalHistoryView::Render(std::string_view text, std::uint64_t firstByte)
         const auto tail = DisplayText(text.substr(byteCount_));
         const auto start = characterCount_;
         characterCount_ += static_cast<std::int32_t>(tail.size());
-        Run run;
-        run.Text(tail);
-        output_.Inlines().Append(run);
+        AppendRuns(tail);
 
         std::size_t lineStart = byteCount_ == 0 ? 0 : text.rfind('\n', byteCount_ - 1) + 1;
         auto linePosition = start - static_cast<std::int32_t>(DisplayText(text.substr(lineStart, byteCount_ - lineStart)).size());

@@ -122,7 +122,7 @@ struct ShellView::Impl {
           tools(Find<Button>(L"TerminalTools").Flyout().as<MenuFlyout>()),
           interrupt(FindTool(L"InterruptCommand")), clear(FindTool(L"ClearOutput")), destroy(FindTool(L"DestroySession")),
           notice(Find<InfoBar>(L"ShellNotice")),
-          actions(std::move(callbacks)), historyView(output), editor(input, prompt),
+        actions(std::move(callbacks)), historyView(output), editor(input, prompt, scroll),
           interaction(surface, input, output, prompt, promptSeparator, editor),
           viewport(scroll, inputLine, Find<Border>(L"TerminalScrollReserve"), interaction) {
         title.Text(name);
@@ -230,7 +230,7 @@ void ShellView::Render(const HostTab& tab) {
 void ShellView::ApplyAppearance(const Appearance& appearance, bool highContrast) {
     auto& view = *impl_;
     const auto family = FontFamily(hstring{kShellFonts[appearance.font]});
-    view.output.FontFamily(family);
+    view.historyView.SetFont(family);
     view.measure.FontFamily(family);
     view.UpdateTerminalSize();
     view.prompt.FontFamily(family);

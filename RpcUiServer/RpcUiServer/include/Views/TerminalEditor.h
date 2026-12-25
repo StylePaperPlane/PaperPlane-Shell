@@ -10,7 +10,8 @@ namespace rpc::ui::views {
 class TerminalEditor {
 public:
     TerminalEditor(const winrt::WinUIEditor::EditorBaseControl& input,
-        const winrt::Microsoft::UI::Xaml::FrameworkElement& prompt);
+        const winrt::Microsoft::UI::Xaml::FrameworkElement& prompt,
+        const winrt::Microsoft::UI::Xaml::Controls::ScrollViewer& viewport);
     std::string Text() const;
     void Text(std::string_view text) const;
     bool ReadOnly() const;

@@ -43,7 +43,8 @@ void ClampDraftSelection(const Editor& editor) {
 
 }
 
-TerminalEditor::TerminalEditor(const EditorBaseControl& input, const FrameworkElement& prompt) : editor_(input.Editor()) {
+TerminalEditor::TerminalEditor(const EditorBaseControl& input, const FrameworkElement& prompt,
+    const Controls::ScrollViewer& viewport) : editor_(input.Editor()) {
     editor_.Margins(0);
     editor_.MarginLeft(0);
     editor_.HScrollBar(false);
@@ -114,14 +115,22 @@ TerminalEditor::TerminalEditor(const EditorBaseControl& input, const FrameworkEl
         }
     });
     editorLoaded_ = input.Loaded(auto_revoke,
-        [press = std::make_shared<UIElement::PointerPressed_revoker>()](const Windows::Foundation::IInspectable& sender, const auto&) {
-            const auto control = sender.as<FrameworkElement>();
-            control.DispatcherQueue().TryEnqueue([control = make_weak(control), press] {
-                const auto input = control.get();
-                if (!input || !input.IsLoaded()) return;
-                // WinUIEdit moves the caret on right-button down before the terminal handles RightTapped.
-                const auto hitTarget = Media::VisualTreeHelper::GetChild(input, 0).as<UIElement>();
-                *press = hitTarget.PointerPressed(auto_revoke,
+        [host = make_weak(viewport), press = std::make_shared<UIElement::PointerPressed_revoker>()](
+            const Windows::Foundation::IInspectable& sender, const auto&) {
+                const auto control = sender.as<FrameworkElement>();
+                control.DispatcherQueue().TryEnqueue([control = make_weak(control), host, press] {
+                    const auto input = control.get();
+                    const auto scroll = host.get();
+                    if (!input || !input.IsLoaded() || !scroll) return;
+                    const auto hitTarget = Media::VisualTreeHelper::GetChild(input, 0).as<FrameworkElement>();
+                    // WinUI may cull the scrolled row's VirtualSurfaceImageSource near the window edge.
+                    // Share its update region with the viewport. Only ImageTarget paints the pixels.
+                    const auto image = hitTarget.FindName(L"ImageTarget").as<Controls::Border>();
+                    Media::ImageBrush updates;
+                    updates.ImageSource(image.Background().as<Media::ImageBrush>().ImageSource());
+                    updates.Opacity(0);
+                    scroll.Background(updates);
+                    *press = hitTarget.PointerPressed(auto_revoke,
                     [](const Windows::Foundation::IInspectable& target, const Input::PointerRoutedEventArgs& args) {
                         if (args.GetCurrentPoint(target.as<UIElement>()).Properties().PointerUpdateKind() ==
                             Microsoft::UI::Input::PointerUpdateKind::RightButtonPressed) args.Handled(true);

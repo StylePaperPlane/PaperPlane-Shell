@@ -13,6 +13,7 @@ namespace rpc::ui {
 class TerminalScreen {
 public:
     explicit TerminalScreen(int columns = TerminalSize{}.columns, int rows = TerminalSize{}.rows);
+    static int CellWidth(char32_t point);
     void Write(std::string_view utf8);
     void Control(char ch);
     void Move(char operation, int first, int second, bool privateMode);

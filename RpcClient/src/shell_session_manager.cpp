@@ -40,8 +40,14 @@ std::uint32_t ShellSessionManager::IdlePrompt() const {
 }
 
 ShellSessionInput ShellSessionManager::ApplyInput(const AsyncCommandInput& input) {
-    if (input.text != kAsyncCommandInterruptInput) return Submit(input.text);
     auto& current = frames_.back();
+    if (input.text != kAsyncCommandInterruptInput) {
+        if (current.phase == Phase::Ready &&
+            input.text.find_first_not_of(" \t") == std::string::npos) {
+            return {ShellInputKind::Line, input.text};
+        }
+        return Submit(input.text);
+    }
     if (input.idlePrompt != 0) {
         if (IdlePrompt() == input.idlePrompt) {
             current.phase = Phase::Leaving;

@@ -117,15 +117,27 @@ std::optional<ShellLaunchCommand> PrepareShellLaunch(
     }
 
     std::string command;
-    if (parent != ShellKind::Cmd) command = "& ";
+    if (kind == ShellKind::Cmd && parent != ShellKind::Cmd) {
+        command = "$env:PROMPT = " +
+            QuoteArgument(BuildShellPromptValue(promptToken, true), parent) +
+            "; ";
+    }
+    if (parent != ShellKind::Cmd) command += "& ";
     command += QuoteArgument(*program, parent) + arguments;
     // Do not put a complete token on the input channel: ConPTY can echo it.
     // Only execution of the prompt must produce the contiguous token.
     const std::string prefix(promptToken.substr(0, promptToken.size() - 1));
     if (kind == ShellKind::Cmd) {
-        auto startup = BuildShellPromptCommand(promptToken, true);
-        if (!cmdStartup.empty()) startup += " & " + cmdStartup;
-        command += " /Q /S /K " + QuoteArgument(startup, parent);
+        if (parent == ShellKind::Cmd) {
+            auto startup = BuildShellPromptCommand(promptToken, true);
+            if (!cmdStartup.empty()) startup += " & " + cmdStartup;
+            command += " /Q /S /K " + QuoteArgument(startup, parent);
+        } else {
+            command += " /Q";
+            if (!cmdStartup.empty()) {
+                command += " /S /K " + QuoteArgument(cmdStartup, parent);
+            }
+        }
     } else {
         command += " -NoLogo -NoExit -Command " + QuoteArgument(
             // Host input is already line-edited. A second editor redraws long

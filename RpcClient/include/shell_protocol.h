@@ -31,6 +31,8 @@ private:
 
 std::string CreateShellPromptToken(std::uint32_t processId);
 std::string CreateShellInstanceId(std::uint32_t processId);
+std::string BuildShellPromptValue(
+    std::string_view promptToken, bool showDirectory = false);
 std::string BuildShellPromptCommand(
     std::string_view promptToken, bool showDirectory = false);
 std::string BuildShellCommandLine(

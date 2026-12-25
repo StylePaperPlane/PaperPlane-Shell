@@ -58,12 +58,16 @@ std::string CreateShellInstanceId(std::uint32_t processId) {
     return std::to_string(processId) + "-" + ControlSuffix();
 }
 
-std::string BuildShellPromptCommand(std::string_view promptToken, bool showDirectory) {
+std::string BuildShellPromptValue(std::string_view promptToken, bool showDirectory) {
     // Start control prompts at column zero, independently of the previous
     // program's final line length. ConPTY must not wrap inside the token.
-    return "prompt $_" +
+    return "$_" +
         std::string(promptToken.substr(0, promptToken.size() - 1)) +
         "$G" + (showDirectory ? "$_$P$G" : "");
+}
+
+std::string BuildShellPromptCommand(std::string_view promptToken, bool showDirectory) {
+    return "prompt " + BuildShellPromptValue(promptToken, showDirectory);
 }
 
 std::string BuildShellCommandLine(

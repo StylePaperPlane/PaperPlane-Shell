@@ -6,9 +6,8 @@
 #pragma comment(lib, "icu.lib")
 
 namespace rpc::ui {
-namespace {
 
-int Width(UChar32 point) {
+int TerminalScreen::CellWidth(char32_t point) {
     if (point < 128) return 1;
     const auto type = u_charType(point);
     if (type == U_NON_SPACING_MARK || type == U_ENCLOSING_MARK || type == U_FORMAT_CHAR ||
@@ -18,7 +17,7 @@ int Width(UChar32 point) {
         u_hasBinaryProperty(point, UCHAR_EMOJI_PRESENTATION) ? 2 : 1;
 }
 
-}
+
 
 TerminalScreen::TerminalScreen(int columns, int rows)
     : columns_(std::max(2, columns)), rows_(std::max(1, rows)) {
@@ -102,7 +101,7 @@ void TerminalScreen::Write(std::string_view utf8) {
         UChar32 point;
         U8_NEXT(data, offset, size, point);
         if (point < 0) Put("\xef\xbf\xbd", 1);
-        else Put(std::string_view(pending_).substr(start, offset - start), Width(point));
+        else Put(std::string_view(pending_).substr(start, offset - start), CellWidth(point));
     }
     pending_.erase(0, offset);
 }
