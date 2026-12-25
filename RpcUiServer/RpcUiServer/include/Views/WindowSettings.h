@@ -51,6 +51,7 @@ private:
     bool updatingAppearance_ = false;
     std::array<winrt::Microsoft::UI::Xaml::Controls::ToggleSwitch::Toggled_revoker, 5> toggled_;
     std::array<winrt::Microsoft::UI::Xaml::Controls::NumberBox::ValueChanged_revoker, 2> valuesChanged_;
+    winrt::Microsoft::UI::Xaml::Controls::ComboBox::SelectionChanged_revoker codePageChanged_;
     std::array<winrt::Microsoft::UI::Xaml::Controls::ComboBox::SelectionChanged_revoker, 3> appearanceSelections_;
     std::array<winrt::Microsoft::UI::Xaml::Controls::Button::Click_revoker, 9> colorClicked_;
 };

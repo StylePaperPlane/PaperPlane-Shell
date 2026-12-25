@@ -16,6 +16,7 @@ struct AsyncCommandInvocation {
     std::optional<std::uint32_t> timeoutSeconds;
     // Called on the worker thread after applying input or observing a prompt.
     std::function<void(std::uint32_t appliedInput, std::uint32_t idlePrompt)> reportProgress;
+    ShellCodePage codePage = ShellCodePage::Utf8;
 };
 
 using AsyncCommandOutput = std::function<void(std::string_view)>;

@@ -9,7 +9,7 @@
 
 namespace server_ipc::wire {
 
-inline constexpr std::uint32_t kVersion = 4;
+inline constexpr std::uint32_t kVersion = 5;
 inline constexpr std::uint32_t kMaxFrame = 1024 * 1024;
 enum class Kind : std::uint32_t {
     Hello = 1, Clients, TaskStatus, Submit, Cancel, Input, ResizeTerminal,

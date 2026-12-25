@@ -40,7 +40,10 @@ void MainWindow::WorkspaceLoaded(Sender const&, Routed const&) {
         [weak](const GeneralPreferences& preferences) {
             if (auto self = weak.get()) {
                 self->tray_->ApplyPreferences(preferences);
-                self->navigation_->SetCommandTimeout(preferences.commandTimeoutSeconds);
+                ShellCommandOptions options;
+                if (preferences.commandTimeoutSeconds) options.timeoutSeconds = preferences.commandTimeoutSeconds;
+                options.codePage = preferences.codePage;
+                self->navigation_->SetCommandOptions(options);
             }
         },
         [weak](const Appearance& appearance, bool highContrast) {

@@ -225,12 +225,12 @@ std::optional<ServerTaskSnapshot> PipeClient::TaskStatus(std::string_view client
 }
 
 SubmitCommandResult PipeClient::SubmitCommand(std::string_view clientId,
-    std::string_view command, std::optional<std::uint32_t> timeoutSeconds) {
+    std::string_view command, ShellCommandOptions options) {
     wire::Writer payload; payload.String(clientId);
     payload.String(command);
-    payload.Bool(timeoutSeconds.has_value());
-    if (timeoutSeconds) 
-        payload.U32(*timeoutSeconds);
+    payload.Bool(options.timeoutSeconds.has_value());
+    if (options.timeoutSeconds) payload.U32(*options.timeoutSeconds);
+    payload.Bool(options.codePage == ShellCodePage::Gbk);
     const auto response = impl_->Request(wire::Kind::Submit, payload);
     wire::Reader in(response);
     const auto status = in.U32();

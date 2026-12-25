@@ -18,6 +18,7 @@ constexpr DWORD kMinimizeToTray = 1;
 constexpr DWORD kMinimizeOnClose = 2;
 constexpr DWORD kNotifyOnline = 4;
 constexpr DWORD kNotifyOffline = 8;
+constexpr DWORD kGbk = 16;
 
 }
 
@@ -34,6 +35,7 @@ GeneralPreferences RegistrySettingsStore::LoadGeneralPreferences() const {
     preferences.minimizeOnClose = (data[1] & kMinimizeOnClose) != 0;
     preferences.notifyDeviceOnline = (data[1] & kNotifyOnline) != 0;
     preferences.notifyDeviceOffline = (data[1] & kNotifyOffline) != 0;
+    if (data[1] & kGbk) preferences.codePage = ShellCodePage::Gbk;
     preferences.commandTimeoutSeconds = data[2];
     return preferences;
 }
@@ -43,7 +45,8 @@ bool RegistrySettingsStore::SaveGeneralPreferences(const GeneralPreferences& pre
         (preferences.minimizeToTray ? kMinimizeToTray : 0) |
         (preferences.minimizeOnClose ? kMinimizeOnClose : 0) |
         (preferences.notifyDeviceOnline ? kNotifyOnline : 0) |
-        (preferences.notifyDeviceOffline ? kNotifyOffline : 0),
+        (preferences.notifyDeviceOffline ? kNotifyOffline : 0) |
+        (preferences.codePage == ShellCodePage::Gbk ? kGbk : 0),
         static_cast<DWORD>(preferences.commandTimeoutSeconds)};
     return RegSetKeyValueW(HKEY_CURRENT_USER, kSettingsKey, kGeneralValue,
         REG_BINARY, data.data(), sizeof(data)) == ERROR_SUCCESS;

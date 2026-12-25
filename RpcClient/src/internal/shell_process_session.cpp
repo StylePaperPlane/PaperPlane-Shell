@@ -45,14 +45,20 @@ bool ShellProcessSession::Start() {
     }
 
     promptToken_ = CreateShellPromptToken(getCurrentProcessId());
+    return SetCodePage(ShellCodePage::Utf8);
+}
+
+bool ShellProcessSession::SetCodePage(ShellCodePage page) {
+    if (codePage_ == page) return true;
     const std::string initialize =
-        R"("%SystemRoot%\System32\chcp.com" 65001>nul & )" +
-        BuildShellPromptCommand(promptToken_);
-    if (!WriteLine(initialize) ||
-        !WaitForReady()) {
+        R"("%SystemRoot%\System32\chcp.com" )" +
+        std::to_string(static_cast<std::uint32_t>(page)) +
+        ">nul & " + BuildShellPromptCommand(promptToken_);
+    if (!WriteLine(initialize) || !WaitForReady()) {
         Stop();
         return false;
     }
+    codePage_ = page;
     return true;
 }
 
@@ -72,6 +78,7 @@ bool ShellProcessSession::Resize(TerminalSize size) {
 void ShellProcessSession::Stop() {
     const std::lock_guard lock(sizeMutex_);
     applied_.reset();
+    codePage_.reset();
     process_->Stop();
     promptToken_.clear();
     pendingRead_.clear();

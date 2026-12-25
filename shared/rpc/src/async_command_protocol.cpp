@@ -185,6 +185,10 @@ std::optional<AsyncCommandOffer> DecodeOffer(const std::string& json) {
         std::move(*command),
         timeout,
         Field(json, "cancel") == "1"};
+    if (const auto page = Field(json, "code_page")) {
+        if (*page == "936") offer.codePage = ShellCodePage::Gbk;
+        else if (*page != "65001") return std::nullopt;
+    }
 
     const auto inputId = Field(json, "input_id");
     const auto inputText = Field(json, "input_text");
@@ -440,6 +444,7 @@ std::string EncodeHeartbeatResponse(
     if (offer) {
         AddField(json, "job_id", offer->id);
         AddField(json, "command", offer->command);
+        AddField(json, "code_page", std::to_string(static_cast<std::uint32_t>(offer->codePage)));
         if (offer->timeoutSeconds) {
             AddField(json, "timeout_seconds",
                 std::to_string(*offer->timeoutSeconds));

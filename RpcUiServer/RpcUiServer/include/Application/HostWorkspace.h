@@ -64,7 +64,7 @@ public:
     void Close(const std::string& client);
     void Destroy(const std::string& client);
     void Clear(const std::string& client);
-    bool Send(const std::string& client, std::string text, std::optional<std::uint32_t> timeout);
+    bool Send(const std::string& client, std::string text, ShellCommandOptions options);
     bool Interrupt(const std::string& client);
     void Resize(const std::string& client, TerminalSize size);
 

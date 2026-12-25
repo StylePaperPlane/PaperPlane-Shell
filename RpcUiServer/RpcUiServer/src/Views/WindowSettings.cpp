@@ -30,6 +30,14 @@ WindowSettings::WindowSettings(FrameworkElement root, AppWindow window, std::sha
         [this](const auto&, const NumberBoxValueChangedEventArgs& args) { ChangeCorePort(args.NewValue()); });
     valuesChanged_[1] = Find<NumberBox>(L"CommandTimeoutChoice").ValueChanged(auto_revoke,
         [this](const auto&, const NumberBoxValueChangedEventArgs& args) { ChangeCommandTimeout(args.NewValue()); });
+    codePageChanged_ = Find<ComboBox>(L"CodePageChoice").SelectionChanged(auto_revoke,
+        [this](const Windows::Foundation::IInspectable& sender, const auto&) {
+            const auto index = sender.as<ComboBox>().SelectedIndex();
+            if (updatingGeneral_ || index < 0) return;
+            auto preferences = general_;
+            preferences.codePage = index == 1 ? ShellCodePage::Gbk : ShellCodePage::Utf8;
+            SaveGeneralPreferences(preferences);
+        });
     BindAppearanceControls();
 }
 
@@ -53,6 +61,7 @@ void WindowSettings::ApplyGeneralPreferences() {
     Find<ToggleSwitch>(L"NotifyOfflineChoice").IsOn(general_.notifyDeviceOffline);
     Find<NumberBox>(L"CorePortChoice").Value(general_.corePort);
     Find<NumberBox>(L"CommandTimeoutChoice").Value(general_.commandTimeoutSeconds);
+    Find<ComboBox>(L"CodePageChoice").SelectedIndex(general_.codePage == ShellCodePage::Gbk ? 1 : 0);
     updatingGeneral_ = false;
 }
 

@@ -40,12 +40,20 @@ struct AsyncCommandInput {
     std::uint32_t idlePrompt = 0;
 };
 
+enum class ShellCodePage : std::uint32_t { Utf8 = 65001, Gbk = 936 };
+
+struct ShellCommandOptions {
+    std::optional<std::uint32_t> timeoutSeconds;
+    ShellCodePage codePage = ShellCodePage::Utf8;
+};
+
 struct AsyncCommandOffer {
     std::string id;
     std::string command;
     std::optional<std::uint32_t> timeoutSeconds;
     bool cancelRequested = false;
     std::optional<AsyncCommandInput> input;
+    ShellCodePage codePage = ShellCodePage::Utf8;
 };
 
 struct AsyncCommandCompletion {

@@ -185,7 +185,8 @@ void CheckProtocol() {
         "echo \"quoted\"",
         7,
         false,
-        AsyncCommandInput{3, std::string(kAsyncCommandInterruptInput), 9}};
+        AsyncCommandInput{3, std::string(kAsyncCommandInterruptInput), 9},
+        ShellCodePage::Gbk};
     const auto response = protocol::DecodeHeartbeatResponse(
         protocol::EncodeHeartbeatResponse(
             AsyncCommandAcknowledgment{"task-1", 2},
@@ -195,10 +196,18 @@ void CheckProtocol() {
             response->acknowledgment->sequence == 2 &&
             response->offer &&
             response->offer->command == offer.command &&
+            response->offer->codePage == ShellCodePage::Gbk &&
             response->offer->input &&
             response->offer->input->text == offer.input->text &&
             response->offer->input->idlePrompt == 9,
         "offer round trip");
+    const auto legacy = protocol::DecodeHeartbeatResponse(
+        R"({"status":"success","task":"command","job_id":"old","command":"ver"})");
+    Check(legacy && legacy->offer && legacy->offer->codePage == ShellCodePage::Utf8,
+        "missing code page defaults to UTF-8");
+    Check(!protocol::DecodeHeartbeatResponse(
+        R"({"status":"success","task":"command","job_id":"bad","command":"ver","code_page":"1252"})"),
+        "unsupported code page rejected");
 
     const auto sized = protocol::DecodeHeartbeatResponse(
         protocol::EncodeHeartbeatResponse(
@@ -350,6 +359,19 @@ void CheckShellStreamDecoder() {
         "UTF-8 stream completion chunk");
     Check(decoder.Complete(collect), "UTF-8 stream completion");
     Check(actual == encoded, "UTF-8 character at chunk tail");
+
+    const std::string gbk = "  \xd6\xd0\xce\xc4  \r\n\r\n";
+    for (std::size_t split = 0; split <= gbk.size(); ++split) {
+        ShellStreamDecoder splitDecoder(ShellCodePage::Gbk);
+        actual.clear();
+        Check(splitDecoder.Append(std::string_view(gbk).substr(0, split), collect) &&
+              splitDecoder.Append(std::string_view(gbk).substr(split), collect) &&
+              splitDecoder.Complete(collect) && actual == "  中文  \r\n\r\n",
+            "GBK split and whitespace round trip");
+    }
+    ShellStreamDecoder incomplete(ShellCodePage::Gbk);
+    Check(incomplete.Append("\xd6", collect) && !incomplete.Complete(collect),
+        "incomplete GBK character rejected");
 }
 
 void CheckConsoleParser() {

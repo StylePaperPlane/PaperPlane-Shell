@@ -53,6 +53,9 @@ AsyncCommandCompletion ShellCommandRunner::Run(
     const auto& promptToken = shell_.PromptToken();
     ShellSessionManager sessions(promptToken);
     const auto initialInput = sessions.Submit(invocation.command);
+    if (!shell_.SetCodePage(invocation.codePage)) {
+        return {"startup_failed", std::nullopt, shell_.LastErrorValue()};
+    }
     const std::string marker = BuildShellMarker(invocation.taskId);
     if (!shell_.WriteLine(initialInput.text)) {
         const DWORD error = shell_.LastErrorValue();
@@ -63,7 +66,7 @@ AsyncCommandCompletion ShellCommandRunner::Run(
     const ULONGLONG start = getTickCount64();
     const ULONGLONG timeoutMs =
         1000ULL * invocation.timeoutSeconds.value_or(0);
-    ShellStreamDecoder decoder;
+    ShellStreamDecoder decoder(invocation.codePage);
     ShellCommandOutputFilter outputFilter(initialInput.text);
     std::string raw;
     bool eof = false;

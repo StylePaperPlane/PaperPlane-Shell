@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 
+#include "async_command_types.h"
 #include "privileged_shell_process.h"
 #include "terminal_size.h"
 
@@ -24,6 +25,7 @@ public:
     ShellProcessSession& operator=(const ShellProcessSession&) = delete;
 
     bool Start();
+    bool SetCodePage(ShellCodePage page);
     bool Resize(TerminalSize size);
     void Stop();
     bool IsRunning(DWORD* exitCode = nullptr) const;
@@ -44,6 +46,7 @@ private:
     std::string promptToken_;
     std::string pendingRead_;
     bool ready_ = false;
+    std::optional<ShellCodePage> codePage_;
     std::mutex sizeMutex_;
     TerminalSize requested_;
     std::optional<TerminalSize> applied_;

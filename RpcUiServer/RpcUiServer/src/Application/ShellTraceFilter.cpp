@@ -25,8 +25,15 @@ bool IsPrivate(Trace trace) {
     return trace == Trace::Partial || trace == Trace::Complete;
 }
 
+bool IsCodePageInitialize(std::string_view line) {
+    static const std::regex pattern(
+        R"(^"%SystemRoot%\\System32\\chcp\.com" (?:65001|936)>nul & prompt \$___RPC_SHELL_[\w-]{1,128}\$G$)");
+    return std::regex_match(line.begin(), line.end(), pattern);
+}
+
 Trace IdentifyTrace(std::string_view line) {
     line = line.substr(0, line.find_last_not_of(" \t") + 1);
+    if (IsCodePageInitialize(line)) return Trace::Complete;
     if (line.starts_with(kMarkerEcho) || line.starts_with(kMarker)) {
         const bool echo = line.starts_with(kMarkerEcho);
         const auto prefixLength = echo ? kMarkerEcho.size() : kMarker.size();
@@ -285,6 +292,7 @@ std::string ShellTraceFilter::VisibleText(std::string_view screen, bool finished
                 const auto trace = IdentifyWrappedTrace(joined);
                 if (trace == Trace::Complete ||
                     (!finished && (trace == Trace::Partial || trace == Trace::Candidate)) ||
+                    IsCodePageInitialize(joined) ||
                     std::regex_match(joined, internal)) {
                     result.append(body);
                     if (!body.empty() && screen[consumed - 1] == '\n') result += '\n';

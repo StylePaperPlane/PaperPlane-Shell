@@ -5,6 +5,22 @@
 
 namespace {
 
+using IsDBCSLeadByteExFn = decltype(&IsDBCSLeadByteEx);
+
+std::size_t CompleteGbkCharactersLength(
+    std::string_view bytes,
+    IsDBCSLeadByteExFn isDbcsLeadByte) {
+    std::size_t cursor = 0;
+    while (cursor < bytes.size()) {
+        if (isDbcsLeadByte(936, static_cast<BYTE>(bytes[cursor]))) {
+            if (cursor + 1 == bytes.size()) break;
+            ++cursor;
+        }
+        ++cursor;
+    }
+    return cursor;
+}
+
 std::size_t CompleteUtf8CharactersLength(std::string_view bytes) {
     std::size_t cursor = 0;
     while (cursor < bytes.size()) {
@@ -43,19 +59,25 @@ bool ShellStreamDecoder::Append(
     const auto wideCharToMultiByte =
         rpc::api::Resolve<decltype(&WideCharToMultiByte)>(
             rpc::api::H_WideCharToMultiByte);
+    const auto isDbcsLeadByte =
+        rpc::api::Resolve<IsDBCSLeadByteExFn>(
+            rpc::api::H_IsDBCSLeadByteEx);
     if (multiByteToWideChar == nullptr ||
-        wideCharToMultiByte == nullptr) {
+        wideCharToMultiByte == nullptr ||
+        isDbcsLeadByte == nullptr) {
         return false;
     }
 
-    const std::size_t length =
-        CompleteUtf8CharactersLength(pending_);
+    const auto codePage = static_cast<UINT>(page_);
+    const std::size_t length = page_ == ShellCodePage::Gbk
+        ? CompleteGbkCharactersLength(pending_, isDbcsLeadByte)
+        : CompleteUtf8CharactersLength(pending_);
     if (length == 0) {
         return true;
     }
 
     const int wideLength = multiByteToWideChar(
-        CP_UTF8,
+        codePage,
         MB_ERR_INVALID_CHARS,
         pending_.data(),
         static_cast<int>(length),
@@ -67,7 +89,7 @@ bool ShellStreamDecoder::Append(
 
     std::wstring wide(static_cast<std::size_t>(wideLength), L'\0');
     if (multiByteToWideChar(
-            CP_UTF8,
+            codePage,
             MB_ERR_INVALID_CHARS,
             pending_.data(),
             static_cast<int>(length),
@@ -85,24 +107,22 @@ bool ShellStreamDecoder::Append(
         0,
         nullptr,
         nullptr);
-    if (utf8Length < 0) {
+    if (utf8Length <= 0) {
         return false;
     }
-    if (utf8Length > 0) {
-        std::string utf8(static_cast<std::size_t>(utf8Length), '\0');
-        if (wideCharToMultiByte(
-                CP_UTF8,
-                0,
-                wide.data(),
-                wideLength,
-                utf8.data(),
-                utf8Length,
-                nullptr,
-                nullptr) != utf8Length) {
-            return false;
-        }
-        onOutput(utf8);
+    std::string utf8(static_cast<std::size_t>(utf8Length), '\0');
+    if (wideCharToMultiByte(
+            CP_UTF8,
+            0,
+            wide.data(),
+            wideLength,
+            utf8.data(),
+            utf8Length,
+            nullptr,
+            nullptr) != utf8Length) {
+        return false;
     }
+    onOutput(utf8);
 
     pending_.erase(0, length);
     return true;

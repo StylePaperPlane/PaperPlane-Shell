@@ -118,7 +118,7 @@ void HostWorkspace::Destroy(const std::string& client) {
 void HostWorkspace::ExitShell(const std::string& client, HostTab& tab) {
     tab.destroying = DestroyStage::ExitIdle;
     tab.destroyJob.clear();
-    connection_->Post({CoreAction::Submit, client, {}, "exit", 15U, tab.token});
+    connection_->Post({CoreAction::Submit, client, {}, "exit", ShellCommandOptions{15U}, tab.token});
 }
 
 void HostWorkspace::FinishDestroy(const std::string& client, HostTab& tab) {
@@ -142,7 +142,7 @@ void HostWorkspace::Clear(const std::string& client) {
 }
 
 bool HostWorkspace::Send(const std::string& client, std::string text,
-    std::optional<std::uint32_t> timeout) {
+    ShellCommandOptions options) {
     auto* tab = FindTab(client);
     if (state_ != CoreState::Online || !tab || !tab->CanSend()) return false;
     if (IsClearCommand(text)) {
@@ -168,7 +168,7 @@ bool HostWorkspace::Send(const std::string& client, std::string text,
     tab->notice.clear();
     connection_->Post({active ? CoreAction::Input : CoreAction::Submit, client,
         active ? tab->task->taskId : std::string{}, std::move(text),
-        active ? std::nullopt : timeout, tab->token});
+        active ? ShellCommandOptions{} : options, tab->token});
     return true;
 }
 

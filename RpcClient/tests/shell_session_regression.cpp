@@ -370,6 +370,12 @@ void CheckOutputTranscript() {
         "cd > \"report.txt\" & echo result\nnext");
     verify("cd > \"report.txt\" & prompt $P$G\r\nnext",
         "cd > \"report.txt\" & prompt $P$G\nnext");
+    verify("\"%SystemRoot%\\System32\\chcp.com\" 65001>nul & prompt $___" +
+            prompt + "$G\r\n  body  ",
+        "  body  ");
+    verify("\"%SystemRoot%\\System32\\chcp.com\" 936>nul & prompt $___" +
+            prompt + "$G\r\n  body  ",
+        "  body  ");
     verify(std::string(120, 'A') + "\r\nB",
         std::string(120, 'A') + "\nB");
 

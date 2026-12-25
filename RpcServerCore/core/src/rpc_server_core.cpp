@@ -209,7 +209,7 @@ std::optional<ServerTaskSnapshot> RpcServerCore::TaskStatus(
 SubmitCommandResult RpcServerCore::SubmitCommand(
     std::string_view clientId,
     std::string_view command,
-    std::optional<std::uint32_t> timeoutSeconds) {
+    ShellCommandOptions options) {
     if (clientId.empty() || command.empty() ||
         command.size() > kAsyncCommandMaxLength) {
         return {ServerControlStatus::InvalidRequest};
@@ -232,9 +232,9 @@ SubmitCommandResult RpcServerCore::SubmitCommand(
     if (!created) {
         return {ServerControlStatus::InternalError};
     }
-    if (!impl_->state.commands.Submit(
-            clientKey,
-            {taskId, std::string(command), timeoutSeconds})) {
+    AsyncCommandOffer offer{taskId, std::string(command), options.timeoutSeconds};
+    offer.codePage = options.codePage;
+    if (!impl_->state.commands.Submit(clientKey, std::move(offer))) {
         return {ServerControlStatus::Busy};
     }
     return {ServerControlStatus::Success, taskId};

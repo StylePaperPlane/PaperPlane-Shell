@@ -129,10 +129,11 @@ struct PipeServer::Impl {
         case wire::Kind::Submit: {
             const auto client = in.String();
             const auto command = in.String();
-            std::optional<std::uint32_t> timeout;
-            if (in.Bool()) timeout = in.U32();
+            ShellCommandOptions options;
+            if (in.Bool()) options.timeoutSeconds = in.U32();
+            if (in.Bool()) options.codePage = ShellCodePage::Gbk;
             in.End();
-            const auto result = control.SubmitCommand(client, command, timeout);
+            const auto result = control.SubmitCommand(client, command, options);
             out.U32(static_cast<std::uint32_t>(result.status));
             out.String(result.taskId);
             break;

@@ -43,7 +43,7 @@ public:
     virtual SubmitCommandResult SubmitCommand(
         std::string_view clientId,
         std::string_view command,
-        std::optional<std::uint32_t> timeoutSeconds) = 0;
+        ShellCommandOptions options) = 0;
     virtual bool CancelCommand(std::string_view clientId) = 0;
     virtual bool ResizeTerminal(std::string_view clientId, TerminalSize size) = 0;
     virtual bool SendInput(

@@ -117,7 +117,7 @@ void CommandTask::Offer(const AsyncCommandOffer& offer) {
                 const std::lock_guard lock(mutex_);
                 progress_.appliedInput = applied;
                 progress_.idlePrompt = idlePrompt;
-            }},
+            }, offer.codePage},
         stopSource_.get_token()};
     if (createThread == nullptr || context == nullptr) {
         delete context;

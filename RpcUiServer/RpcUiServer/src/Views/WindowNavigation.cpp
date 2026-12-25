@@ -136,9 +136,7 @@ void WindowNavigation::OpenHost(const std::string& id) {
         DisplayText(name), ShellActions{
             [weak, id](std::string text) {
                 if (auto self = weak.lock()) {
-                    std::optional<std::uint32_t> seconds;
-                    if (self->commandTimeout_) seconds = self->commandTimeout_;
-                    const bool sent = self->workspace_->Send(id, std::move(text), seconds);
+                    const bool sent = self->workspace_->Send(id, std::move(text), self->commandOptions_);
                     self->Render();
                     return sent;
                 }

@@ -391,7 +391,7 @@ void ConsoleHost::HandleCommand(const ConsoleCommand& command) {
         const auto result = control_.SubmitCommand(
             SelectedClientId(),
             command.command,
-            command.timeoutSeconds);
+            {command.timeoutSeconds});
         if (result.status == ServerControlStatus::Success) {
             DEBUG_LOG(
                 "[SERVER] 已提交 [",

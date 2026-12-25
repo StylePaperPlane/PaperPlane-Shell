@@ -17,7 +17,7 @@ public:
     void ShowHome();
     void Render();
     void ApplyAppearance(const Appearance& appearance, bool highContrast);
-    void SetCommandTimeout(std::uint32_t seconds) { commandTimeout_ = seconds; }
+    void SetCommandOptions(ShellCommandOptions options) { commandOptions_ = options; }
 
 private:
     template<typename T>
@@ -46,7 +46,7 @@ private:
     std::map<std::string, OpenView> views_;
     Appearance appearance_;
     std::uint64_t clientsRevision_ = 0;
-    std::uint32_t commandTimeout_ = 0;
+    ShellCommandOptions commandOptions_;
     bool highContrast_ = false;
     winrt::Microsoft::UI::Xaml::Controls::NavigationView::SelectionChanged_revoker navigationChanged_;
     winrt::Microsoft::UI::Xaml::Controls::ListView::SelectionChanged_revoker hostSelectionChanged_;

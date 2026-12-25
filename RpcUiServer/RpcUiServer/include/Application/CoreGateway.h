@@ -19,7 +19,7 @@ struct CoreRequest {
     std::string client;
     std::string job;
     std::string text;
-    std::optional<std::uint32_t> timeout;
+    ShellCommandOptions options;
     std::uint64_t tab = 0;
     std::uint16_t corePort = 0;
     TerminalSize terminal{};

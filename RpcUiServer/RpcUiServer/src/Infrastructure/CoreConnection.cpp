@@ -152,7 +152,7 @@ struct CoreConnection::Impl final : ServerEventSink {
             reply.task = ReadTask(request.client);
             break;
         case CoreAction::Submit: {
-            const auto result = pipe->SubmitCommand(request.client, request.text, request.timeout);
+            const auto result = pipe->SubmitCommand(request.client, request.text, request.options);
             if (result.status == ServerControlStatus::Success) {
                 reply.task = ShellTask{result.taskId, ShellTaskPhase::Queued};
             } else {

@@ -159,7 +159,7 @@
                                                 Minimum="1" Maximum="65535" SpinButtonPlacementMode="Hidden"
                                                 AutomationProperties.Name="Core 监听端口" AutomationProperties.AutomationId="CorePort"/>
                                         </Grid>
-                                        <Grid Style="{StaticResource SettingsRowStyle}" BorderThickness="0" ColumnDefinitions="*,156" Margin="0,4,0,0">
+                                        <Grid Style="{StaticResource SettingsRowStyle}" ColumnDefinitions="*,156" Margin="0,4,0,0">
                                             <StackPanel VerticalAlignment="Center" Spacing="2">
                                                 <TextBlock Text="命令超时（秒）" Style="{StaticResource SettingsLabelStyle}"/>
                                                 <TextBlock Text="0 表示不限时" Style="{StaticResource CaptionTextBlockStyle}"
@@ -169,6 +169,14 @@
                                                 VerticalAlignment="Center" Minimum="0" Maximum="4294967295" SpinButtonPlacementMode="Hidden"
                                                 AutomationProperties.Name="命令超时（秒）"
                                                 AutomationProperties.AutomationId="CommandTimeout"/>
+                                        </Grid>
+                                        <Grid Style="{StaticResource SettingsRowStyle}" BorderThickness="0" ColumnDefinitions="*,156" Margin="0,4,0,0">
+                                            <TextBlock Text="Shell 代码页" Style="{StaticResource SettingsLabelStyle}"/>
+                                            <ComboBox x:Name="CodePageChoice" Grid.Column="1" Width="156" VerticalAlignment="Center"
+                                                AutomationProperties.Name="Shell 代码页" AutomationProperties.AutomationId="ShellCodePage">
+                                                <ComboBoxItem Content="65001（UTF-8）"/>
+                                                <ComboBoxItem Content="936（GBK）"/>
+                                            </ComboBox>
                                         </Grid>
                                     </StackPanel>
                                 </Border>
